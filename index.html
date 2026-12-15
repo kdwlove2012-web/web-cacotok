@@ -737,8 +737,9 @@
         // ==========================================
         // 1. 상수 및 앱 상태 관리
         // ==========================================
-        const STORAGE_STATE_KEY = 'web_kakaotalk_state_v2';
-        const STORAGE_MSG_KEY = 'web_kakaotalk_messages_v2';
+        const STORAGE_STATE_KEY = 'web_kakaotalk_state_v3';
+        const STORAGE_MSG_KEY = 'web_kakaotalk_messages_v3';
+        const SESSION_TAB_ID_KEY = 'web_kakaotalk_tab_session_v3';
 
         const BIG_STICKERS = ['🦁👍', '🍑💕', '🐶🎉', '🐱💤', '🐻🔥', '🐥😝', '❤️', '🙌✨'];
         const CHAT_EMOJIS = ['😀','😂','🥰','😍','😎','🤔','😭','😡','👍','👏','🙏','❤️','🔥','✨','🎉','💯','☕','🍕','🎵','💤'];
@@ -774,174 +775,42 @@
         const handledRequestIds = new Set();
 
         // ==========================================
-        // 2. 유틸리티 & 기본 프로필(회색 배경 + 검은 실루엣)
+        // 3. 로컬 저장소 불러오기 / 영구 저장 (창/탭별 독립 코드 지원)
         // ==========================================
-        function generateShortId() {
-            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-            let code = 'kt-';
-            for (let i = 0; i < 6; i++) {
-                code += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
-            return code;
-        }
-
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        function getRoomId(uidA, uidB) {
-            return [uidA, uidB].sort().join('__');
-        }
-
-        function formatTime(ts) {
-            const d = new Date(ts);
-            const h = d.getHours();
-            const m = String(d.getMinutes()).padStart(2, '0');
-            const ampm = h >= 12 ? '오후' : '오전';
-            const hour12 = h % 12 || 12;
-            return `${ampm} ${hour12}:${m}`;
-        }
-
-        function formatDateDivider(ts) {
-            const d = new Date(ts);
-            const days = ['일', '월', '화', '수', '목', '금', '토'];
-            return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
-        }
-
-        function isSameDay(ts1, ts2) {
-            const d1 = new Date(ts1);
-            const d2 = new Date(ts2);
-            return d1.getFullYear() === d2.getFullYear() &&
-                   d1.getMonth() === d2.getMonth() &&
-                   d1.getDate() === d2.getDate();
-        }
-
-        // 디폴트 프로필 이미지 (#EAEAEA 배경 + 검은색 사람 실루엣, 1:1 비율)
-        function renderAvatarHtml(image, sizeClass = 'w-11 h-11', radiusClass = 'squircle') {
-            if (image) {
-                return `
-                    <div class="${sizeClass} ${radiusClass} overflow-hidden bg-[#EAEAEA] shrink-0 aspect-square border border-black/[0.04]">
-                        <img src="${image}" alt="프로필" class="w-full h-full object-cover aspect-square block">
-                    </div>
-                `;
-            }
-            return `
-                <div class="${sizeClass} ${radiusClass} overflow-hidden bg-[#EAEAEA] shrink-0 aspect-square flex items-center justify-center border border-black/[0.04]">
-                    <svg class="w-[58%] h-[58%] text-[#191919]" fill="currentColor" viewBox="0 0 24 24">
-                        <circle cx="12" cy="8.2" r="4"/>
-                        <path d="M4.5 20.2c0-3.9 3.35-6.7 7.5-6.7s7.5 2.8 7.5 6.7c0 .45-.36.8-.8.8H5.3c-.44 0-.8-.35-.8-.8z"/>
-                    </svg>
-                </div>
-            `;
-        }
-
-        function showToast(msg) {
-            const el = document.getElementById('toast');
-            if (!el) return;
-            el.textContent = msg;
-            el.classList.remove('hidden');
-            if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                el.classList.add('hidden');
-            }, 2400);
-        }
-
-        function copyText(text) {
+        function getTabStorageSuffix() {
             try {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                ta.style.position = 'fixed';
-                ta.style.left = '-9999px';
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                return true;
+                let tabId = sessionStorage.getItem(SESSION_TAB_ID_KEY);
+                if (!tabId) {
+                    // 첫 번째 탭은 기존 기본 키 사용, 두 번째 탭부터는 독립 키 부여
+                    const lockKey = 'web_kakaotalk_primary_lock';
+                    const now = Date.now();
+                    const lastPing = Number(localStorage.getItem(lockKey) || 0);
+                    if (now - lastPing > 4000) {
+                        tabId = 'main';
+                    } else {
+                        tabId = 'tab_' + Math.random().toString(36).slice(2, 6);
+                    }
+                    sessionStorage.setItem(SESSION_TAB_ID_KEY, tabId);
+                }
+                if (tabId === 'main') {
+                    localStorage.setItem('web_kakaotalk_primary_lock', String(Date.now()));
+                    setInterval(() => {
+                        try { localStorage.setItem('web_kakaotalk_primary_lock', String(Date.now())); } catch (e) {}
+                    }, 2000);
+                }
+                return tabId === 'main' ? '' : `_${tabId}`;
             } catch (e) {
-                console.error('복사 실패:', e);
-                return false;
+                return '';
             }
         }
 
-        function copyMyCode() {
-            if (!myProfile.uid) return;
-            if (copyText(myProfile.uid)) {
-                showToast(`내 친구 코드(${myProfile.uid})가 복사되었습니다!`);
-            } else {
-                showToast('코드를 직접 드래그해 복사해 주세요.');
-            }
-        }
+        const TAB_SUFFIX = getTabStorageSuffix();
+        const ACTIVE_STATE_KEY = STORAGE_STATE_KEY + TAB_SUFFIX;
+        const ACTIVE_MSG_KEY = STORAGE_MSG_KEY + TAB_SUFFIX;
 
-        // 1:1 비율 정사각형 프로필 이미지 리사이즈/크롭
-        function processSquareImage(file, targetSize = 256) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        canvas.width = targetSize;
-                        canvas.height = targetSize;
-                        const ctx = canvas.getContext('2d');
-                        const minSide = Math.min(img.width, img.height);
-                        const sx = (img.width - minSide) / 2;
-                        const sy = (img.height - minSide) / 2;
-                        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
-                        resolve(canvas.toDataURL('image/jpeg', 0.82));
-                    };
-                    img.onerror = reject;
-                    img.src = reader.result;
-                };
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        }
-
-        // 채팅방 전송용 사진 리사이즈 (비율 유지, 용량 최적화)
-        function processChatImage(file, maxDim = 800) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => {
-                    const img = new Image();
-                    img.onload = () => {
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxDim || h > maxDim) {
-                            if (w >= h) {
-                                h = Math.round((h * maxDim) / w);
-                                w = maxDim;
-                            } else {
-                                w = Math.round((w * maxDim) / h);
-                                h = maxDim;
-                            }
-                        }
-                        const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        resolve(canvas.toDataURL('image/jpeg', 0.78));
-                    };
-                    img.onerror = reject;
-                    img.src = reader.result;
-                };
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        }
-
-        // ==========================================
-        // 3. 로컬 저장소 불러오기 / 영구 저장
-        // ==========================================
         function loadLocalState() {
             try {
-                const rawState = localStorage.getItem(STORAGE_STATE_KEY);
+                const rawState = localStorage.getItem(ACTIVE_STATE_KEY);
                 if (rawState) {
                     const parsed = JSON.parse(rawState);
                     if (parsed.myProfile && typeof parsed.myProfile === 'object') {
@@ -975,7 +844,7 @@
             }
 
             try {
-                const rawMsgs = localStorage.getItem(STORAGE_MSG_KEY);
+                const rawMsgs = localStorage.getItem(ACTIVE_MSG_KEY);
                 if (rawMsgs) {
                     const parsedMsgs = JSON.parse(rawMsgs);
                     if (Array.isArray(parsedMsgs)) {
@@ -991,7 +860,7 @@
 
         function saveLocalState() {
             try {
-                localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify({
+                localStorage.setItem(ACTIVE_STATE_KEY, JSON.stringify({
                     myProfile,
                     usersMap,
                     myFriendsMap,
@@ -1006,7 +875,7 @@
                     Object.keys(usersMap).forEach(uid => {
                         slimUsers[uid] = { ...usersMap[uid], image: null };
                     });
-                    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify({
+                    localStorage.setItem(ACTIVE_STATE_KEY, JSON.stringify({
                         myProfile,
                         usersMap: slimUsers,
                         myFriendsMap,
@@ -1025,7 +894,7 @@
                 if (allMessages.length > 400) {
                     allMessages = allMessages.slice(-400);
                 }
-                localStorage.setItem(STORAGE_MSG_KEY, JSON.stringify(allMessages));
+                localStorage.setItem(ACTIVE_MSG_KEY, JSON.stringify(allMessages));
             } catch (err) {
                 console.warn('메시지 저장 용량 초과, 오래된 이미지 정리 후 재시도:', err);
                 try {
@@ -1036,7 +905,7 @@
                         return m;
                     });
                     allMessages = trimmed;
-                    localStorage.setItem(STORAGE_MSG_KEY, JSON.stringify(allMessages));
+                    localStorage.setItem(ACTIVE_MSG_KEY, JSON.stringify(allMessages));
                 } catch (e2) {
                     console.error('메시지 저장 실패:', e2);
                 }
@@ -1233,312 +1102,7 @@
                     ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700'
                     : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600';
             }
-        }
-
-        function loadPeerJSScript() {
-            return new Promise((resolve, reject) => {
-                if (window.Peer) {
-                    resolve();
-                    return;
-                }
-                const script = document.createElement('script');
-                script.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-                script.async = true;
-                script.onload = () => resolve();
-                script.onerror = () => reject(new Error('PeerJS 로드 실패'));
-                document.head.appendChild(script);
-            });
-        }
-
-        async function initRealtimeChat() {
-            if (isCanvasPreviewEnv()) {
-                updatePeerStatusBadge('미리보기 모드 (배포 시 실시간)', false);
-                return;
-            }
-
-            try {
-                await loadPeerJSScript();
-                if (!window.Peer) {
-                    updatePeerStatusBadge('오프라인 모드', false);
-                    return;
-                }
-
-                peer = new window.Peer(myProfile.uid, {
-                    debug: 0
-                });
-
-                peer.on('open', (id) => {
-                    myProfile.uid = id;
-                    saveLocalState();
-                    updatePeerStatusBadge('실시간 연결됨', true);
-                    // 저장된 친구들에게 자동 재연결 시도
-                    Object.keys(myFriendsMap).forEach((friendUid) => {
-                        connectToPeer(friendUid, 3500).catch(() => {});
-                    });
-                });
-
-                peer.on('connection', (conn) => {
-                    setupPeerConnection(conn);
-                });
-
-                peer.on('disconnected', () => {
-                    updatePeerStatusBadge('재연결 중...', false);
-                    try {
-                        peer.reconnect();
-                    } catch (e) {}
-                });
-
-                peer.on('error', (err) => {
-                    if (err && err.type === 'peer-unavailable') {
-                        const match = String(err.message || '').match(/kt-[a-z0-9]+/i);
-                        if (match && pendingConnectResolvers[match[0]]) {
-                            const { reject, timer } = pendingConnectResolvers[match[0]];
-                            clearTimeout(timer);
-                            delete pendingConnectResolvers[match[0]];
-                            reject(new Error('peer-unavailable'));
-                        }
-                        return;
-                    }
-                    updatePeerStatusBadge('오프라인 모드', false);
-                });
-            } catch (err) {
-                updatePeerStatusBadge('오프라인 모드', false);
-            }
-        }
-
-        function sendPacket(conn, packet) {
-            if (!conn || !conn.open) return false;
-            try {
-                conn.send(packet);
-                return true;
-            } catch (e) {
-                return false;
-            }
-        }
-
-        function broadcastMyProfile() {
-            Object.values(peerConnections).forEach((conn) => {
-                if (conn && conn.open) {
-                    sendPacket(conn, {
-                        type: 'profile',
-                        profile: { ...myProfile }
-                    });
-                }
-            });
-        }
-
-        function connectToPeer(targetUid, timeoutMs = 3000) {
-            return new Promise((resolve, reject) => {
-                if (!peer || !peerReady || !targetUid || targetUid === myProfile.uid) {
-                    reject(new Error('not-ready'));
-                    return;
-                }
-
-                const existing = peerConnections[targetUid];
-                if (existing && existing.open) {
-                    resolve(existing);
-                    return;
-                }
-
-                if (pendingConnectResolvers[targetUid]) {
-                    clearTimeout(pendingConnectResolvers[targetUid].timer);
-                }
-
-                const conn = peer.connect(targetUid, { reliable: true });
-                const timer = setTimeout(() => {
-                    delete pendingConnectResolvers[targetUid];
-                    reject(new Error('timeout'));
-                }, timeoutMs);
-
-                pendingConnectResolvers[targetUid] = { resolve, reject, timer };
-                setupPeerConnection(conn);
-            });
-        }
-
-        function setupPeerConnection(conn) {
-            if (!conn || !conn.peer) return;
-            const remoteUid = conn.peer;
-
-            conn.on('open', () => {
-                peerConnections[remoteUid] = conn;
-                if (pendingConnectResolvers[remoteUid]) {
-                    const { resolve, timer } = pendingConnectResolvers[remoteUid];
-                    clearTimeout(timer);
-                    delete pendingConnectResolvers[remoteUid];
-                    resolve(conn);
-                }
-
-                // 내 프로필 동기화 전송
-                sendPacket(conn, {
-                    type: 'profile',
-                    profile: { ...myProfile }
-                });
-
-                // 대기 중이던 미전송 메시지 큐 플러시
-                if (Array.isArray(unsentQueues[remoteUid]) && unsentQueues[remoteUid].length > 0) {
-                    const queued = [...unsentQueues[remoteUid]];
-                    unsentQueues[remoteUid] = [];
-                    queued.forEach((msgItem) => {
-                        sendPacket(conn, {
-                            type: 'message',
-                            message: msgItem,
-                            senderProfile: { ...myProfile }
-                        });
-                    });
-                }
-            });
-
-            conn.on('data', (data) => {
-                handleIncomingPacket(remoteUid, conn, data);
-            });
-
-            conn.on('close', () => {
-                if (peerConnections[remoteUid] === conn) {
-                    delete peerConnections[remoteUid];
-                }
-            });
-
-            conn.on('error', () => {
-                if (peerConnections[remoteUid] === conn) {
-                    delete peerConnections[remoteUid];
-                }
-            });
-        }
-
-        function handleIncomingPacket(remoteUid, conn, data) {
-            if (!data || typeof data !== 'object') return;
-
-            if (data.type === 'profile' && data.profile) {
-                usersMap[remoteUid] = {
-                    uid: remoteUid,
-                    name: data.profile.name || remoteUid,
-                    status: data.profile.status || '',
-                    image: data.profile.image || null
-                };
-                saveLocalState();
-
-                if (pendingProfileResolvers[remoteUid]) {
-                    const { resolve, timer } = pendingProfileResolvers[remoteUid];
-                    clearTimeout(timer);
-                    delete pendingProfileResolvers[remoteUid];
-                    resolve(usersMap[remoteUid]);
-                }
-
-                renderSidebar();
-                if (activeFriendId === remoteUid) {
-                    updateActiveChatHeader();
-                    renderMessages();
-                }
-            } else if (data.type === 'friend-request') {
-                const reqId = data.requestId || `${remoteUid}_req`;
-                if (data.profile) {
-                    usersMap[remoteUid] = {
-                        uid: remoteUid,
-                        name: data.profile.name || remoteUid,
-                        status: data.profile.status || '',
-                        image: data.profile.image || null
-                    };
-                    saveLocalState();
-                }
-
-                if (!myFriendsMap[remoteUid] && !handledRequestIds.has(reqId)) {
-                    handledRequestIds.add(reqId);
-                    openConfirmAddFriendModal({
-                        uid: remoteUid,
-                        profile: usersMap[remoteUid] || { uid: remoteUid, name: remoteUid, status: '', image: null },
-                        isIncomingRequest: true,
-                        isOffline: false
-                    });
-                }
-            } else if (data.type === 'message' && data.message) {
-                if (data.senderProfile) {
-                    usersMap[remoteUid] = {
-                        uid: remoteUid,
-                        name: data.senderProfile.name || remoteUid,
-                        status: data.senderProfile.status || '',
-                        image: data.senderProfile.image || null
-                    };
-                } else if (!usersMap[remoteUid]) {
-                    usersMap[remoteUid] = { uid: remoteUid, name: remoteUid, status: '', image: null };
-                }
-
-                const incoming = data.message;
-                const roomId = getRoomId(myProfile.uid, remoteUid);
-
-                // 중복 수신 방지
-                if (!allMessages.some((m) => m.id === incoming.id)) {
-                    const savedMsg = {
-                        id: incoming.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                        roomId,
-                        senderId: remoteUid,
-                        text: incoming.text || '',
-                        isSticker: Boolean(incoming.isSticker),
-                        image: incoming.image || null,
-                        createdAt: incoming.createdAt || Date.now()
-                    };
-                    allMessages.push(savedMsg);
-
-                    const previewText = savedMsg.image
-                        ? '사진을 보냈습니다.'
-                        : (savedMsg.isSticker ? '(이모티콘)' : savedMsg.text);
-
-                    roomsMap[roomId] = {
-                        roomId,
-                        participants: [myProfile.uid, remoteUid],
-                        lastMessage: previewText,
-                        lastSenderId: remoteUid,
-                        updatedAt: savedMsg.createdAt
-                    };
-
-                    if (activeFriendId === remoteUid && myFriendsMap[remoteUid]) {
-                        myFriendsMap[remoteUid].lastReadAt = Date.now();
-                    } else if (!muted) {
-                        const senderName = usersMap[remoteUid]?.name || remoteUid;
-                        showToast(`${senderName}: ${previewText}`);
-                    }
-
-                    saveLocalState();
-                    saveLocalMessages();
-                }
-
-                renderSidebar();
-                if (activeFriendId === remoteUid) {
-                    renderMessages();
-                }
-            }
-        }
-
-        // ==========================================
-        // 6. 탭 전환, 검색 및 사이드바 렌더링
-        // ==========================================
-        function switchTab(tab) {
-            currentTab = tab;
-            const titles = { friends: '친구', chats: '채팅', more: '더보기' };
-            document.getElementById('sidebar-title').textContent = titles[tab] || '친구';
-
-            ['friends', 'chats', 'more'].forEach((t) => {
-                const pcBtn = document.getElementById(`nav-pc-${t}`);
-                if (pcBtn) {
-                    pcBtn.className = `p-2 transition relative ${tab === t ? 'text-[#191919]' : 'text-[#999999] hover:text-[#191919]'}`;
-                }
-                const mobBtn = document.getElementById(`nav-mob-${t}`);
-                if (mobBtn) {
-                    mobBtn.className = `flex flex-col items-center justify-center flex-1 py-2 relative active:bg-black/5 transition ${tab === t ? 'text-[#191919]' : 'text-gray-400'}`;
-                }
-            });
-
-            renderSidebar();
-        }
-
-        function toggleSidebarSearch() {
-            const bar = document.getElementById('sidebar-search-bar');
-            const input = document.getElementById('sidebar-search-input');
-            if (bar.classList.contains('hidden')) {
-                bar.classList.remove('hidden');
-                input.focus();
-            } else {
-                bar.classList.add('hidden');
-                input.value = '';
+            if (currentTab === 'friends' || currentTab === 'more') {
                 renderSidebar();
             }
         }
@@ -1756,77 +1320,550 @@
                                     <span class="text-[10.5px] text-gray-400 shrink-0">${timeStr}</span>
                                 </div>
                                 <div class="flex items-center justify-between gap-2 mt-0.5">
-                                    <span class="text-xs text-gray-500 truncate">${escapeHtml(room.lastMessage || '')}</span>
-                                    ${unread > 0 ? `<span class="bg-[#FF5442] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full shrink-0">${unread}</span>` : ''}
+                                    <p class="text-xs text-gray-400 truncate">${escapeHtml(room.lastMessage || '')}</p>
+                                    ${unread > 0 ? `<span class="bg-[#FF5442] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none shrink-0">${unread > 99 ? '99+' : unread}</span>` : ''}
                                 </div>
                             </div>
                         </div>
                     `;
                 }).join('')}</div>`;
-            } else if (currentTab === 'more') {
+            } else {
+                const modeBtnClass = (pref) =>
+                    uiModePref === pref
+                        ? 'flex-1 py-1.5 px-2 bg-[#FEE500] text-[#3A1D1D] text-[11px] font-bold rounded-lg transition'
+                        : 'flex-1 py-1.5 px-2 bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 text-[11px] font-medium rounded-lg transition';
+
                 container.innerHTML = `
-                    <div class="space-y-3 pt-1">
-                        <!-- 내 계정 요약 -->
-                        <div onclick="openMyProfileModal()" class="bg-[#F8F9FA] border border-gray-200/70 rounded-2xl p-4 flex items-center justify-between cursor-pointer hover:bg-gray-100/70 transition">
-                            <div class="flex items-center space-x-3.5 min-w-0">
-                                ${renderAvatarHtml(myProfile.image, 'w-14 h-14', 'squircle-lg')}
-                                <div class="min-w-0">
-                                    <div class="text-[15px] font-bold text-[#191919] truncate">${escapeHtml(myProfile.name)}</div>
-                                    <div class="text-xs text-gray-400 truncate mt-0.5">${escapeHtml(myProfile.status || '상태메시지 없음')}</div>
-                                </div>
-                            </div>
-                            <span class="text-xs text-gray-400">편집 ›</span>
-                        </div>
-
-                        <!-- 내 친구 코드 -->
-                        <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-2xl p-4">
-                            <div class="flex items-center justify-between mb-1.5">
-                                <span class="text-xs font-semibold text-gray-500">내 친구 코드</span>
-                                <span class="text-[11px] font-medium ${peerReady ? 'text-green-600' : 'text-gray-400'}">${escapeHtml(peerStatusText)}</span>
-                            </div>
-                            <div class="flex items-center justify-between gap-2">
-                                <code class="text-sm font-bold text-[#191919] select-all">${escapeHtml(myProfile.uid)}</code>
-                                <button type="button" onclick="copyMyCode()" class="px-3 py-1.5 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-xs font-bold rounded-xl transition">
-                                    코드 복사
-                                </button>
+                    <div class="bg-[#F8F9FA] rounded-2xl p-4 mb-3 flex items-center justify-between">
+                        <div class="flex items-center space-x-3 min-w-0">
+                            ${renderAvatarHtml(myProfile.image, 'w-12 h-12', 'squircle')}
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-[#191919] truncate">${escapeHtml(myProfile.name)}</div>
+                                <div class="text-xs text-gray-400 truncate mt-0.5">${escapeHtml(myProfile.status || '')}</div>
                             </div>
                         </div>
+                        <button type="button" onclick="openMyProfileModal()" class="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-[#191919] rounded-xl shrink-0 transition">
+                            프로필 편집
+                        </button>
+                    </div>
 
-                        <!-- 화면 UI 모드 전환 (자동 감지 / 휴대폰 / PC) -->
-                        <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-2xl p-4">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-xs font-bold text-[#191919]">화면 UI 모드</span>
-                                <span class="text-[11px] text-gray-400">감지된 기기: ${escapeHtml(detectedDevice.name)}</span>
-                            </div>
-                            <div class="grid grid-cols-3 gap-1.5">
-                                <button type="button" onclick="setUiModePreference('auto')"
-                                    class="py-2 rounded-xl text-xs font-bold transition ${uiModePref === 'auto' ? 'bg-[#FEE500] text-[#3A1D1D]' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">
-                                    자동 감지
-                                </button>
-                                <button type="button" onclick="setUiModePreference('mobile')"
-                                    class="py-2 rounded-xl text-xs font-bold transition ${uiModePref === 'mobile' ? 'bg-[#FEE500] text-[#3A1D1D]' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">
-                                    📱 휴대폰
-                                </button>
-                                <button type="button" onclick="setUiModePreference('pc')"
-                                    class="py-2 rounded-xl text-xs font-bold transition ${uiModePref === 'pc' ? 'bg-[#FEE500] text-[#3A1D1D]' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">
-                                    💻 PC
-                                </button>
-                            </div>
+                    <div class="bg-[#F8F9FA] rounded-2xl p-3.5 mb-3 flex items-center justify-between">
+                        <div>
+                            <div class="text-[11px] text-gray-400">내 친구 코드 (${escapeHtml(peerStatusText)})</div>
+                            <div class="text-sm font-bold text-[#191919] tracking-wide mt-0.5">${escapeHtml(myProfile.uid)}</div>
                         </div>
+                        <button type="button" onclick="copyMyCode()" class="px-3 py-1.5 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-xs font-bold rounded-xl transition">
+                            코드 복사
+                        </button>
+                    </div>
 
-                        <!-- 빠른 메뉴 -->
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <button type="button" onclick="openAddFriendModal()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 border border-gray-200/70 rounded-2xl text-left transition">
-                                <div class="text-base mb-1">👤+</div>
-                                <div class="text-xs font-bold text-[#191919]">친구 코드 추가</div>
-                            </button>
-                            <button type="button" onclick="toggleMute()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 border border-gray-200/70 rounded-2xl text-left transition">
-                                <div class="text-base mb-1">${muted ? '🔕' : '🔔'}</div>
-                                <div class="text-xs font-bold text-[#191919]">${muted ? '알림 켜기' : '알림 끄기'}</div>
-                            </button>
+                    <div class="bg-[#F8F9FA] rounded-2xl p-3.5 mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-[#191919]">화면 UI 모드</span>
+                            <span class="text-[10.5px] text-gray-400">감지된 기기: ${escapeHtml(detectedDevice.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="setUiModePreference('auto')" class="${modeBtnClass('auto')}">자동 감지</button>
+                            <button type="button" onclick="setUiModePreference('mobile')" class="${modeBtnClass('mobile')}">📱 휴대폰</button>
+                            <button type="button" onclick="setUiModePreference('pc')" class="${modeBtnClass('pc')}">💻 PC</button>
                         </div>
                     </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="openAddFriendModal()" class="p-4 bg-[#F8F9FA] hover:bg-gray-100 rounded-2xl flex flex-col items-center justify-center space-y-1.5 transition">
+                            <span class="text-xl">👤</span>
+                            <span class="text-xs font-semibold text-[#191919]">친구 코드 추가</span>
+                        </button>
+                        <button type="button" onclick="toggleMute()" class="p-4 bg-[#F8F9FA] hover:bg-gray-100 rounded-2xl flex flex-col items-center justify-center space-y-1.5 transition">
+                            <span class="text-xl">${muted ? '🔕' : '🔔'}</span>
+                            <span class="text-xs font-semibold text-[#191919]">${muted ? '알림 켜기' : '알림 끄기'}</span>
+                        </button>
+                    </div>
                 `;
+            }
+        }
+
+        // ==========================================
+        // 6. 유틸리티, 아바타, 이미지 처리, PeerJS P2P
+        // ==========================================
+        function generateShortId() {
+            const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            let code = 'kt-';
+            for (let i = 0; i < 6; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return code;
+        }
+
+        function getRoomId(uid1, uid2) {
+            return [uid1, uid2].sort().join('__');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatTime(ts) {
+            const d = new Date(ts);
+            let hours = d.getHours();
+            const mins = String(d.getMinutes()).padStart(2, '0');
+            const ampm = hours >= 12 ? '오후' : '오전';
+            hours = hours % 12 || 12;
+            return `${ampm} ${hours}:${mins}`;
+        }
+
+        function formatDateDivider(ts) {
+            const d = new Date(ts);
+            const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+            return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}`;
+        }
+
+        function isSameDay(ts1, ts2) {
+            const d1 = new Date(ts1);
+            const d2 = new Date(ts2);
+            return (
+                d1.getFullYear() === d2.getFullYear() &&
+                d1.getMonth() === d2.getMonth() &&
+                d1.getDate() === d2.getDate()
+            );
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2400);
+        }
+
+        function copyMyCode() {
+            const code = myProfile.uid;
+            if (!code) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`내 친구 코드(${code})가 복사되었습니다!`);
+            } catch (e) {
+                showToast('복사에 실패했습니다. 코드를 직접 선택해 복사해 주세요.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function renderAvatarHtml(imageUrl, sizeClass = 'w-11 h-11', shapeClass = 'squircle') {
+            if (imageUrl) {
+                return `<img src="${escapeHtml(imageUrl)}" alt="프로필" class="${sizeClass} ${shapeClass} aspect-square object-cover bg-[#EAEAEA] shrink-0 block">`;
+            }
+            return `
+                <div class="${sizeClass} ${shapeClass} aspect-square bg-[#EAEAEA] flex items-center justify-center shrink-0 overflow-hidden">
+                    <svg class="w-[56%] h-[56%] text-[#191919]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                    </svg>
+                </div>
+            `;
+        }
+
+        function processSquareImage(file, outputSize = 256) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = outputSize;
+                        canvas.height = outputSize;
+                        const ctx = canvas.getContext('2d');
+                        const minSide = Math.min(img.width, img.height);
+                        const sx = (img.width - minSide) / 2;
+                        const sy = (img.height - minSide) / 2;
+                        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, outputSize, outputSize);
+                        resolve(canvas.toDataURL('image/jpeg', 0.82));
+                    };
+                    img.onerror = reject;
+                    img.src = ev.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function processChatImage(file, maxDim = 800) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w >= h) {
+                                h = Math.round((h * maxDim) / w);
+                                w = maxDim;
+                            } else {
+                                w = Math.round((w * maxDim) / h);
+                                h = maxDim;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', 0.8));
+                    };
+                    img.onerror = reject;
+                    img.src = ev.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            const titleMap = { friends: '친구', chats: '채팅', more: '더보기' };
+            const titleEl = document.getElementById('sidebar-title');
+            if (titleEl) titleEl.textContent = titleMap[tab] || '친구';
+
+            ['friends', 'chats', 'more'].forEach((t) => {
+                const active = t === tab;
+                const pcBtn = document.getElementById(`nav-pc-${t}`);
+                if (pcBtn) {
+                    pcBtn.className = active
+                        ? 'p-2 text-[#191919] transition relative'
+                        : 'p-2 text-[#999999] hover:text-[#191919] transition relative';
+                }
+                const mobBtn = document.getElementById(`nav-mob-${t}`);
+                if (mobBtn) {
+                    mobBtn.className = active
+                        ? 'flex flex-col items-center justify-center flex-1 py-2 text-[#191919] relative active:bg-black/5 transition'
+                        : 'flex flex-col items-center justify-center flex-1 py-2 text-gray-400 relative active:bg-black/5 transition';
+                }
+            });
+
+            renderSidebar();
+        }
+
+        function toggleSidebarSearch() {
+            const bar = document.getElementById('sidebar-search-bar');
+            const input = document.getElementById('sidebar-search-input');
+            if (bar.classList.contains('hidden')) {
+                bar.classList.remove('hidden');
+                input.focus();
+            } else {
+                clearSidebarSearch();
+            }
+        }
+
+        function sendPacket(conn, payload) {
+            try {
+                if (conn && conn.open) {
+                    conn.send(payload);
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function broadcastMyProfile() {
+            Object.values(peerConnections).forEach((conn) => {
+                sendPacket(conn, {
+                    type: 'profile',
+                    profile: { ...myProfile }
+                });
+            });
+        }
+
+        function flushUnsentQueue(peerUid) {
+            const queue = unsentQueues[peerUid];
+            const conn = peerConnections[peerUid];
+            if (!queue || !queue.length || !conn || !conn.open) return;
+
+            while (queue.length > 0) {
+                const msg = queue.shift();
+                sendPacket(conn, {
+                    type: 'message',
+                    message: msg,
+                    senderProfile: { ...myProfile }
+                });
+            }
+        }
+
+        function setupPeerConnection(conn) {
+            if (!conn || !conn.peer) return;
+            const remoteUid = conn.peer;
+
+            const onOpen = () => {
+                peerConnections[remoteUid] = conn;
+                sendPacket(conn, {
+                    type: 'profile',
+                    profile: { ...myProfile }
+                });
+                flushUnsentQueue(remoteUid);
+
+                if (pendingConnectResolvers[remoteUid]) {
+                    const { resolve, timer } = pendingConnectResolvers[remoteUid];
+                    clearTimeout(timer);
+                    delete pendingConnectResolvers[remoteUid];
+                    resolve(conn);
+                }
+            };
+
+            if (conn.open) {
+                onOpen();
+            } else {
+                conn.on('open', onOpen);
+            }
+
+            conn.on('data', (data) => {
+                if (!data || typeof data !== 'object') return;
+
+                if (data.type === 'profile' && data.profile) {
+                    const p = data.profile;
+                    usersMap[remoteUid] = {
+                        uid: remoteUid,
+                        name: p.name || remoteUid,
+                        status: p.status || '',
+                        image: p.image || null
+                    };
+                    saveLocalState();
+
+                    if (pendingProfileResolvers[remoteUid]) {
+                        const { resolve, timer } = pendingProfileResolvers[remoteUid];
+                        clearTimeout(timer);
+                        delete pendingProfileResolvers[remoteUid];
+                        resolve(usersMap[remoteUid]);
+                    }
+
+                    renderSidebar();
+                    if (activeFriendId === remoteUid) {
+                        updateActiveChatHeader();
+                        renderMessages();
+                    }
+                } else if (data.type === 'friend-request' && data.profile) {
+                    const reqId = data.requestId || `${remoteUid}_req`;
+                    const p = data.profile;
+                    usersMap[remoteUid] = {
+                        uid: remoteUid,
+                        name: p.name || remoteUid,
+                        status: p.status || '',
+                        image: p.image || null
+                    };
+                    saveLocalState();
+                    renderSidebar();
+
+                    if (!myFriendsMap[remoteUid] && !handledRequestIds.has(reqId)) {
+                        handledRequestIds.add(reqId);
+                        openConfirmAddFriendModal({
+                            uid: remoteUid,
+                            profile: usersMap[remoteUid],
+                            isIncomingRequest: true,
+                            isOffline: false
+                        });
+                    }
+                } else if (data.type === 'message' && data.message) {
+                    if (data.senderProfile) {
+                        usersMap[remoteUid] = {
+                            uid: remoteUid,
+                            name: data.senderProfile.name || remoteUid,
+                            status: data.senderProfile.status || '',
+                            image: data.senderProfile.image || null
+                        };
+                    }
+
+                    const incoming = data.message;
+                    const roomId = getRoomId(myProfile.uid, remoteUid);
+                    const normalizedMsg = {
+                        ...incoming,
+                        roomId,
+                        senderId: remoteUid
+                    };
+
+                    if (!allMessages.some((m) => m.id === normalizedMsg.id)) {
+                        allMessages.push(normalizedMsg);
+                    }
+
+                    const previewText = normalizedMsg.image
+                        ? '사진을 보냈습니다.'
+                        : (normalizedMsg.isSticker ? '(이모티콘)' : normalizedMsg.text);
+
+                    roomsMap[roomId] = {
+                        roomId,
+                        participants: [myProfile.uid, remoteUid],
+                        lastMessage: previewText,
+                        lastSenderId: remoteUid,
+                        updatedAt: normalizedMsg.createdAt || Date.now()
+                    };
+
+                    if (activeFriendId === remoteUid && myFriendsMap[remoteUid]) {
+                        myFriendsMap[remoteUid].lastReadAt = Date.now();
+                    }
+
+                    saveLocalState();
+                    saveLocalMessages();
+                    renderSidebar();
+
+                    if (activeFriendId === remoteUid) {
+                        renderMessages();
+                    } else if (!muted) {
+                        const senderName = usersMap[remoteUid]?.name || remoteUid;
+                        showToast(`💬 ${senderName}: ${previewText}`);
+                    }
+                }
+            });
+
+            conn.on('close', () => {
+                if (peerConnections[remoteUid] === conn) {
+                    delete peerConnections[remoteUid];
+                }
+            });
+
+            conn.on('error', () => {
+                if (peerConnections[remoteUid] === conn) {
+                    delete peerConnections[remoteUid];
+                }
+            });
+        }
+
+        function connectToPeer(targetUid, timeoutMs = 3500) {
+            return new Promise((resolve, reject) => {
+                if (!targetUid || targetUid === myProfile.uid) {
+                    reject(new Error('invalid-target'));
+                    return;
+                }
+                const existing = peerConnections[targetUid];
+                if (existing && existing.open) {
+                    resolve(existing);
+                    return;
+                }
+                if (!peer || peer.destroyed) {
+                    reject(new Error('peer-not-ready'));
+                    return;
+                }
+                if (peer.disconnected) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+
+                if (pendingConnectResolvers[targetUid]) {
+                    clearTimeout(pendingConnectResolvers[targetUid].timer);
+                    delete pendingConnectResolvers[targetUid];
+                }
+
+                try {
+                    const conn = peer.connect(targetUid, { reliable: true });
+                    const timer = setTimeout(() => {
+                        delete pendingConnectResolvers[targetUid];
+                        reject(new Error('connect-timeout'));
+                    }, timeoutMs);
+
+                    pendingConnectResolvers[targetUid] = { resolve, reject, timer };
+                    setupPeerConnection(conn);
+                } catch (err) {
+                    reject(err);
+                }
+            });
+        }
+
+        function loadPeerJSScript() {
+            return new Promise((resolve, reject) => {
+                if (window.Peer) {
+                    resolve();
+                    return;
+                }
+                const script = document.createElement('script');
+                script.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+                script.async = true;
+                script.onload = () => resolve();
+                script.onerror = () => reject(new Error('peerjs-load-failed'));
+                document.head.appendChild(script);
+            });
+        }
+
+        async function initRealtimeChat() {
+            if (isCanvasPreviewEnv()) {
+                updatePeerStatusBadge('미리보기 모드 (배포 시 실시간)', false);
+                return;
+            }
+
+            try {
+                await loadPeerJSScript();
+                if (!window.Peer) {
+                    updatePeerStatusBadge('오프라인 모드', false);
+                    return;
+                }
+
+                const startPeerInstance = (desiredId) => {
+                    peer = new window.Peer(desiredId, {
+                        debug: 0,
+                        config: {
+                            iceServers: [
+                                { urls: 'stun:stun.l.google.com:19302' },
+                                { urls: 'stun:stun1.l.google.com:19302' }
+                            ]
+                        }
+                    });
+
+                    peer.on('open', (id) => {
+                        myProfile.uid = id;
+                        saveLocalState();
+                        updatePeerStatusBadge('실시간 연결됨', true);
+                        // 저장된 친구들에게 자동 재연결 시도
+                        Object.keys(myFriendsMap).forEach((friendUid) => {
+                            connectToPeer(friendUid, 4000).catch(() => {});
+                        });
+                    });
+
+                    peer.on('connection', (conn) => {
+                        setupPeerConnection(conn);
+                    });
+
+                    peer.on('disconnected', () => {
+                        updatePeerStatusBadge('재연결 중...', false);
+                        setTimeout(() => {
+                            try {
+                                if (peer && !peer.destroyed) peer.reconnect();
+                            } catch (e) {}
+                        }, 1000);
+                    });
+
+                    peer.on('error', (err) => {
+                        if (err && err.type === 'unavailable-id') {
+                            // 동일 ID 충돌 시 새 ID 발급 후 재시작
+                            try { peer.destroy(); } catch (e) {}
+                            myProfile.uid = generateShortId();
+                            saveLocalState();
+                            startPeerInstance(myProfile.uid);
+                            return;
+                        }
+                        if (err && err.type === 'peer-unavailable') {
+                            const match = String(err.message || '').match(/kt-[a-z0-9]+/i);
+                            if (match && pendingConnectResolvers[match[0]]) {
+                                const { reject, timer } = pendingConnectResolvers[match[0]];
+                                clearTimeout(timer);
+                                delete pendingConnectResolvers[match[0]];
+                                reject(new Error('peer-unavailable'));
+                            }
+                            return;
+                        }
+                        updatePeerStatusBadge('재연결 중...', false);
+                    });
+                };
+
+                startPeerInstance(myProfile.uid);
+            } catch (err) {
+                updatePeerStatusBadge('오프라인 모드', false);
             }
         }
 
@@ -2173,7 +2210,7 @@
             renderMessages();
             renderSidebar();
 
-            // P2P 전송 시도 (오프라인 시 큐에 보관 후 재접속 시 자동 전송)
+            // P2P 전송 시도 (끊겨 있으면 즉시 재연결 후 전송)
             const conn = peerConnections[targetUid];
             if (conn && conn.open) {
                 sendPacket(conn, {
@@ -2184,7 +2221,10 @@
             } else {
                 if (!unsentQueues[targetUid]) unsentQueues[targetUid] = [];
                 unsentQueues[targetUid].push(msgObj);
-                connectToPeer(targetUid, 3000).catch(() => {});
+                if (peer && peer.disconnected && !peer.destroyed) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+                connectToPeer(targetUid, 4000).catch(() => {});
             }
         }
 
