@@ -90,17 +90,6 @@
         .squircle-sm {
             border-radius: 14px;
         }
-
-        /* 타이핑 애니메이션 */
-        @keyframes bounce-dot {
-            0%, 80%, 100% { transform: scale(0); }
-            40% { transform: scale(1); }
-        }
-        .typing-dot {
-            animation: bounce-dot 1.4s infinite ease-in-out both;
-        }
-        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
-        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
     </style>
 </head>
 <body class="bg-[#EFEFF1] text-[#191919] font-sans h-screen w-screen overflow-hidden select-none md:p-5 flex items-center justify-center">
@@ -111,7 +100,7 @@
         <!-- [왼쪽 창] 내비게이션 레일 + 친구/채팅 목록 (1:1 비율 중 좌측 50%) -->
         <div id="left-window" class="flex flex-row flex-1 basis-0 min-w-0 h-full bg-white md:rounded-2xl md:shadow-[0_10px_32px_rgba(0,0,0,0.08)] md:border md:border-gray-200/90 overflow-hidden">
 
-            <!-- 1. 좌측 내비게이션 레일 (PC용 - 시안 왼쪽 회색 바) -->
+            <!-- 1. 좌측 내비게이션 레일 (PC용) -->
             <nav class="hidden md:flex flex-col items-center justify-between w-[64px] bg-[#ECECED] border-r border-gray-200/70 pt-9 pb-5 shrink-0">
                 <!-- 상단 메인 탭 아이콘 -->
                 <div class="flex flex-col items-center space-y-5">
@@ -133,7 +122,7 @@
                     </button>
                 </div>
 
-                <!-- 하단 유틸리티 아이콘 (시안 좌측 하단: 이모티콘 / 알림 / 설정) -->
+                <!-- 하단 유틸리티 아이콘 -->
                 <div class="flex flex-col items-center space-y-4 text-[#777777]">
                     <button onclick="showToast('채팅방에서 스티커를 보낼 수 있어요! 😊')" class="p-2 hover:text-[#191919] transition" title="이모티콘">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
@@ -162,75 +151,75 @@
 
             <!-- 2. 목록 사이드바 (친구 목록 / 채팅 목록 / 더보기) -->
             <aside id="sidebar-panel" class="flex flex-col flex-1 min-w-0 bg-white h-full">
-            
-            <!-- PC 창 상단 컨트롤 장식 -->
-            <div class="hidden md:flex justify-end items-center space-x-3 px-4 pt-2.5 text-gray-400 text-[11px] shrink-0">
-                <span class="cursor-default hover:text-gray-600">—</span>
-                <span class="cursor-default hover:text-gray-600">□</span>
-                <span class="cursor-default hover:text-gray-600">✕</span>
-            </div>
 
-            <!-- 상단 헤더 (시안: 친구 + 돋보기/친구추가 아이콘) -->
-            <header class="px-5 pt-2 md:pt-1 pb-3 flex items-center justify-between bg-white shrink-0">
-                <h1 id="sidebar-title" class="text-[20px] font-bold text-[#191919] tracking-tight">친구</h1>
-                <div class="flex items-center space-x-1">
-                    <!-- 검색 토글 버튼 -->
-                    <button onclick="toggleSearch()" class="p-2 text-[#191919] hover:bg-gray-100 rounded-full transition" title="검색">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <circle cx="11" cy="11" r="7"/>
-                            <path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
-                        </svg>
-                    </button>
-                    <!-- 친구 추가 버튼 -->
-                    <button onclick="openAddFriendModal()" class="p-2 text-[#191919] hover:bg-gray-100 rounded-full transition" title="친구 추가">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h11"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 15v6m-3-3h6"/>
-                        </svg>
-                    </button>
+                <!-- PC 창 상단 컨트롤 장식 -->
+                <div class="hidden md:flex justify-end items-center space-x-3 px-4 pt-2.5 text-gray-400 text-[11px] shrink-0">
+                    <span class="cursor-default hover:text-gray-600">—</span>
+                    <span class="cursor-default hover:text-gray-600">□</span>
+                    <span class="cursor-default hover:text-gray-600">✕</span>
                 </div>
-            </header>
 
-            <!-- 검색바 (기본 숨김) -->
-            <div id="search-bar-container" class="hidden px-5 pb-3 shrink-0">
-                <div class="relative">
-                    <input type="text" id="search-input" oninput="renderSidebar()" placeholder="이름, 상태메시지 검색" 
-                        class="w-full bg-[#F4F4F5] text-xs rounded-xl pl-8 pr-4 py-2 focus:outline-none focus:ring-1 focus:ring-gray-300 transition">
-                    <svg class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
-                    </svg>
-                </div>
-            </div>
-
-            <!-- 목록 스크롤 영역 -->
-            <div id="sidebar-content" class="flex-1 overflow-y-auto px-4 pb-20 md:pb-4">
-                <!-- 자바스크립트로 동적 렌더링됨 -->
-            </div>
-
-            <!-- 하단 내비게이션 바 (모바일용) -->
-            <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-[#F9F9FA] border-t border-gray-200 flex justify-around items-center h-14 z-20">
-                <button onclick="switchTab('friends')" id="nav-mob-friends" class="flex flex-col items-center justify-center w-full h-full text-[#191919]">
-                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                    </svg>
-                    <span class="text-[10px] mt-0.5 font-medium">친구</span>
-                </button>
-                <button onclick="switchTab('chats')" id="nav-mob-chats" class="flex flex-col items-center justify-center w-full h-full text-gray-400 relative">
-                    <div class="relative">
-                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M12 3C6.48 3 2 6.58 2 11c0 2.84 1.86 5.33 4.65 6.72-.2.74-.73 2.68-.84 3.09-.13.5.18.5.39.36.16-.11 2.55-1.73 3.59-2.43.71.1 1.45.16 2.21.16 5.52 0 10-3.58 10-8s-4.48-8-10-8z"/>
-                        </svg>
-                        <span id="badge-mob-chats" class="hidden absolute -top-1 -right-2 bg-[#FF5442] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+                <!-- 상단 헤더 -->
+                <header class="px-5 pt-2 md:pt-1 pb-3 flex items-center justify-between bg-white shrink-0">
+                    <h1 id="sidebar-title" class="text-[20px] font-bold text-[#191919] tracking-tight">친구</h1>
+                    <div class="flex items-center space-x-1">
+                        <!-- 검색 토글 버튼 -->
+                        <button onclick="toggleSearch()" class="p-2 text-[#191919] hover:bg-gray-100 rounded-full transition" title="검색">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
+                            </svg>
+                        </button>
+                        <!-- 친구 추가 버튼 -->
+                        <button onclick="openAddFriendModal()" class="p-2 text-[#191919] hover:bg-gray-100 rounded-full transition" title="친구 추가">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h11"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 15v6m-3-3h6"/>
+                            </svg>
+                        </button>
                     </div>
-                    <span class="text-[10px] mt-0.5 font-medium">채팅</span>
-                </button>
-                <button onclick="switchTab('more')" id="nav-mob-more" class="flex flex-col items-center justify-center w-full h-full text-gray-400">
-                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                        <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
-                    </svg>
-                    <span class="text-[10px] mt-0.5 font-medium">더보기</span>
-                </button>
-            </nav>
+                </header>
+
+                <!-- 검색바 (기본 숨김) -->
+                <div id="search-bar-container" class="hidden px-5 pb-3 shrink-0">
+                    <div class="relative">
+                        <input type="text" id="search-input" oninput="renderSidebar()" placeholder="이름, 상태메시지 검색" 
+                            class="w-full bg-[#F4F4F5] text-xs rounded-xl pl-8 pr-4 py-2 focus:outline-none focus:ring-1 focus:ring-gray-300 transition">
+                        <svg class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- 목록 스크롤 영역 -->
+                <div id="sidebar-content" class="flex-1 overflow-y-auto px-4 pb-20 md:pb-4">
+                    <!-- 자바스크립트로 동적 렌더링됨 -->
+                </div>
+
+                <!-- 하단 내비게이션 바 (모바일용) -->
+                <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-[#F9F9FA] border-t border-gray-200 flex justify-around items-center h-14 z-20">
+                    <button onclick="switchTab('friends')" id="nav-mob-friends" class="flex flex-col items-center justify-center w-full h-full text-[#191919]">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <span class="text-[10px] mt-0.5 font-medium">친구</span>
+                    </button>
+                    <button onclick="switchTab('chats')" id="nav-mob-chats" class="flex flex-col items-center justify-center w-full h-full text-gray-400 relative">
+                        <div class="relative">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 3C6.48 3 2 6.58 2 11c0 2.84 1.86 5.33 4.65 6.72-.2.74-.73 2.68-.84 3.09-.13.5.18.5.39.36.16-.11 2.55-1.73 3.59-2.43.71.1 1.45.16 2.21.16 5.52 0 10-3.58 10-8s-4.48-8-10-8z"/>
+                            </svg>
+                            <span id="badge-mob-chats" class="hidden absolute -top-1 -right-2 bg-[#FF5442] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+                        </div>
+                        <span class="text-[10px] mt-0.5 font-medium">채팅</span>
+                    </button>
+                    <button onclick="switchTab('more')" id="nav-mob-more" class="flex flex-col items-center justify-center w-full h-full text-gray-400">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                            <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                        </svg>
+                        <span class="text-[10px] mt-0.5 font-medium">더보기</span>
+                    </button>
+                </nav>
             </aside>
         </div>
 
@@ -244,13 +233,13 @@
                     </svg>
                 </div>
                 <h2 class="text-base font-bold text-gray-800 mb-1">대화할 친구를 선택해 주세요</h2>
-                <p class="text-xs text-gray-500 max-w-xs leading-relaxed">좌측 친구 목록에서 친구를 선택하거나,<br>상단의 <span class="font-semibold text-gray-700">친구 추가(👤+)</span> 버튼으로 새 친구를 만들어 보세요.</p>
+                <p class="text-xs text-gray-500 max-w-xs leading-relaxed">좌측 친구 목록에서 친구를 선택하거나,<br>상단의 <span class="font-semibold text-gray-700">친구 추가(👤+)</span> 버튼으로 친구를 추가해 보세요.</p>
                 <button onclick="openAddFriendModal()" class="mt-5 px-5 py-2.5 bg-kakao-yellow hover:bg-kakao-yellowHover text-kakao-brown font-bold text-xs rounded-xl shadow-sm transition">
-                    + 새 친구 추가하기
+                    + 친구 코드로 추가하기
                 </button>
             </div>
 
-            <!-- 활성화된 채팅방 UI (시안 오른쪽 창 완벽 재현) -->
+            <!-- 활성화된 채팅방 UI -->
             <div id="chat-active-view" class="hidden flex flex-col h-full w-full">
                 <!-- PC 창 상단 컨트롤 장식 -->
                 <div class="hidden md:flex justify-end items-center space-x-3 px-4 pt-2.5 text-[#5A6B7C] text-[11px] shrink-0">
@@ -259,7 +248,7 @@
                     <span onclick="closeChatRoom()" class="cursor-pointer hover:text-gray-800" title="채팅방 닫기">✕</span>
                 </div>
 
-                <!-- 채팅방 상단 헤더 (시안처럼 배경색과 자연스럽게 이어지는 스타일) -->
+                <!-- 채팅방 상단 헤더 -->
                 <header class="px-4 py-2.5 bg-[#B2C7D9] flex items-center justify-between shrink-0 z-10">
                     <div class="flex items-center space-x-3">
                         <!-- 모바일 뒤로가기 버튼 -->
@@ -288,7 +277,7 @@
                         </div>
                     </div>
 
-                    <!-- 우측 PC 카카오톡 액션 아이콘들 (검색 / 통화 / 비디오 / 메뉴) -->
+                    <!-- 우측 PC 카카오톡 액션 아이콘들 -->
                     <div class="flex items-center space-x-1 text-[#2C353D]">
                         <button onclick="toggleChatSearch()" class="p-2 hover:bg-black/5 rounded-full transition" title="대화 내용 검색">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -332,24 +321,20 @@
                         <span class="text-[11px] font-semibold text-gray-500">큰 스티커 (클릭 시 바로 전송) & 이모티콘</span>
                         <button type="button" onclick="toggleEmojiPicker()" class="text-xs text-gray-400 hover:text-gray-600">✕</button>
                     </div>
-                    <!-- 큰 스티커 줄 (시안의 라이언 스티커처럼 전송) -->
                     <div id="sticker-grid" class="grid grid-cols-6 sm:grid-cols-8 gap-2 mb-2 pb-2 border-b border-gray-100"></div>
-                    <!-- 일반 텍스트 이모지 줄 -->
                     <div id="emoji-grid" class="grid grid-cols-10 gap-1 max-h-24 overflow-y-auto"></div>
                 </div>
 
-                <!-- 하단 메시지 입력창 (시안 우측 하단 PC 카톡 분할 구조 완벽 반영) -->
+                <!-- 하단 메시지 입력창 -->
                 <div class="bg-white border-t border-gray-200/80 shrink-0 flex flex-col">
                     <form id="message-form" onsubmit="handleSendMessage(event)" class="flex flex-col">
-                        <!-- 상단 순수 흰색 멀티라인 입력 영역 -->
                         <textarea id="message-input" rows="2" placeholder="메시지 입력" 
                             class="w-full bg-white px-4 pt-3 pb-1 text-[13.5px] text-[#191919] placeholder-gray-400 focus:outline-none resize-none max-h-28 overflow-y-auto leading-relaxed"
                             oninput="updateSendButtonState()"
                             onkeydown="handleInputKeydown(event)"></textarea>
 
-                        <!-- 하단 PC 카톡 툴바 행 -->
+                        <!-- 하단 툴바 행 -->
                         <div class="px-3 pb-2.5 pt-1 flex items-center justify-between">
-                            <!-- 좌측 툴바 아이콘들 (이모티콘 / 사진 전송 / 일정 / 하트 / 인사) -->
                             <div class="flex items-center space-x-1 text-[#666666]">
                                 <button type="button" onclick="toggleEmojiPicker()" class="p-1.5 hover:text-[#191919] hover:bg-gray-100 rounded-lg transition" title="이모티콘 / 스티커">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
@@ -386,7 +371,7 @@
                                 </button>
                             </div>
 
-                            <!-- 우측 PC 카톡 투명도 슬라이더 장식 + 전송 버튼 -->
+                            <!-- 우측 투명도 슬라이더 장식 + 전송 버튼 -->
                             <div class="flex items-center space-x-3">
                                 <div class="hidden sm:flex items-center space-x-1.5 opacity-60" title="창 투명도">
                                     <div class="w-10 h-[2px] bg-gray-300 rounded-full relative">
@@ -406,7 +391,7 @@
 
     <!-- ================= 모달 영역 ================= -->
 
-    <!-- 1. 실제 친구 추가 모달 (친구 ID로 검색 및 추가) -->
+    <!-- 1. 친구 코드 입력 모달 -->
     <div id="add-friend-modal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden border border-gray-100">
             <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
@@ -416,10 +401,10 @@
             <form onsubmit="handleAddFriend(event)" class="p-5 space-y-4">
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">친구의 ID (친구 코드) *</label>
-                    <input type="text" id="friend-uid-input" required placeholder="친구의 전체 ID를 붙여넣으세요" 
+                    <input type="text" id="friend-uid-input" required placeholder="친구의 코드를 붙여넣으세요 (예: kt-abc123)" 
                         class="w-full px-3 py-2.5 bg-[#F8F9FA] border border-gray-200 rounded-xl text-xs font-mono focus:outline-none focus:border-gray-400">
                     <p class="text-[11px] text-gray-400 mt-1.5 leading-relaxed">
-                        상대방 화면의 <span class="font-semibold text-gray-600">내 친구 코드</span>를 복사해 입력하면 실시간으로 친구 추가 및 대화가 가능합니다.
+                        상대방 화면의 <span class="font-semibold text-gray-600">내 친구 코드</span>를 입력하면 프로필을 확인한 뒤 친구 추가할 수 있습니다.
                     </p>
                 </div>
 
@@ -438,13 +423,26 @@
 
                 <div class="pt-1 flex space-x-2">
                     <button type="button" onclick="closeModal('add-friend-modal')" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition">취소</button>
-                    <button type="submit" id="add-friend-submit-btn" class="flex-1 py-2.5 bg-kakao-yellow hover:bg-kakao-yellowHover text-kakao-brown font-bold text-xs rounded-xl transition">친구 추가</button>
+                    <button type="submit" id="add-friend-submit-btn" class="flex-1 py-2.5 bg-kakao-yellow hover:bg-kakao-yellowHover text-kakao-brown font-bold text-xs rounded-xl transition">확인</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- 2. 내 프로필 수정 모달 -->
+    <!-- 2. "OOO님을 친구 추가하시겠습니까?" 확인 모달 -->
+    <div id="friend-confirm-modal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-xs p-5 text-center border border-gray-100">
+            <div id="friend-confirm-avatar" class="flex justify-center mb-3"></div>
+            <h3 id="friend-confirm-title" class="text-sm font-bold text-[#191919] mb-1">친구 추가하시겠습니까?</h3>
+            <p id="friend-confirm-sub" class="text-xs text-gray-500 mb-5 leading-relaxed"></p>
+            <div class="flex space-x-2">
+                <button type="button" onclick="cancelAddFriendAction()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition">취소</button>
+                <button type="button" onclick="confirmAddFriendAction()" class="flex-1 py-2.5 bg-kakao-yellow hover:bg-kakao-yellowHover text-kakao-brown font-bold text-xs rounded-xl transition">친구 추가</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 내 프로필 수정 모달 -->
     <div id="profile-modal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden border border-gray-100">
             <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
@@ -452,7 +450,6 @@
                 <button onclick="closeModal('profile-modal')" class="text-gray-400 hover:text-gray-600 p-1 text-sm">✕</button>
             </div>
             <form onsubmit="handleSaveProfile(event)" class="p-5 space-y-4">
-                <!-- 1:1 비율 내 프로필 미리보기 & 이미지 업로드 -->
                 <div class="flex flex-col items-center">
                     <div id="my-profile-preview-wrap" class="mb-3"></div>
                     <input type="file" id="my-profile-image-input" accept="image/*" class="hidden" onchange="handleImageFileSelect(event)">
@@ -494,7 +491,7 @@
         </div>
     </div>
 
-    <!-- 3. 삭제 확인 모달 -->
+    <!-- 4. 친구 삭제 확인 모달 -->
     <div id="confirm-modal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-xs p-5 text-center border border-gray-100">
             <h3 class="text-sm font-bold text-[#191919] mb-1.5" id="confirm-title">친구를 삭제할까요?</h3>
@@ -506,7 +503,7 @@
         </div>
     </div>
 
-    <!-- 4. 채팅 이미지 전송 미리보기 모달 -->
+    <!-- 5. 채팅 이미지 전송 미리보기 모달 -->
     <div id="image-send-modal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden border border-gray-100">
             <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
@@ -525,7 +522,7 @@
         </div>
     </div>
 
-    <!-- 5. 전송된 이미지 크게 보기 모달 -->
+    <!-- 6. 전송된 이미지 크게 보기 모달 -->
     <div id="image-viewer-modal" onclick="closeModal('image-viewer-modal')" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 cursor-zoom-out">
         <img id="image-viewer-img" src="" alt="원본 이미지" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain">
     </div>
@@ -535,11 +532,15 @@
         알림 메시지
     </div>
 
-    <!-- ================= 실시간 채팅 로직 (Firebase / 외부 호스팅 P2P 자동 전환) ================= -->
+    <!-- ================= 실시간 채팅 로직 (Firebase / 외부 호스팅 P2P 자동 전환 + 로컬 영구 저장) ================= -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- 로컬 저장소 키 (친구 목록과 대화를 분리 저장해 용량 초과 방지) ---
+        const STORAGE_STATE_KEY = 'web_kakaotalk_state_v2';
+        const STORAGE_MSG_KEY = 'web_kakaotalk_messages_v2';
 
         // --- 실행 환경 감지 (미리보기 Firebase vs GitHub Pages P2P) ---
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
@@ -572,16 +573,19 @@
             }
         }
 
-        // --- P2P (PeerJS) 상태 ---
+        // --- P2P (PeerJS) 연결 상태 ---
         let peer = null;
-        const peerConnections = {}; // peerUid -> DataConnection
+        let peerRetryCount = 0;
+        const peerConnections = {};         // peerUid -> DataConnection
         const pendingConnectResolvers = {}; // peerUid -> { resolve, reject, timer }
+        const pendingProfileResolvers = {}; // peerUid -> { resolve, timer }
+        const handledRequestIds = new Set();
 
         // --- 상수 ---
         const BIG_STICKERS = ['🦁👍', '🍑💕', '🐶🎉', '🐱💤', '🐻🔥', '🐤😆', '❤️', '🙌✨'];
         const CHAT_EMOJIS = ['😀','😂','🥰','😍','😎','🤔','😭','😡','👍','👏','🙏','❤️','🔥','✨','🎉','💯','☕','🍕','🎵','💤'];
 
-        // --- 실시간 앱 상태 ---
+        // --- 앱 상태 ---
         let currentUser = null;
         let myProfile = {
             uid: '',
@@ -592,16 +596,104 @@
         let usersMap = {};      // uid -> { uid, name, status, image }
         let myFriendsMap = {};  // friendUid -> { friendUid, favorite, lastReadAt, addedAt }
         let roomsMap = {};      // roomId -> { roomId, participants, lastMessage, lastSenderId, updatedAt }
-        let allMessages = [];   // 전체 메시지 캐시 (클라이언트 메모리에서 roomId 필터/정렬)
+        let allMessages = [];   // 전체 메시지 캐시
 
         let currentTab = 'friends'; // 'friends' | 'chats' | 'more'
         let activeFriendId = null;
         let pendingMyImage = null;
         let pendingChatImage = null;
+        let pendingFriendCandidate = null; // { uid, profile, isIncoming, isOffline, requestDocId }
         let favCollapsed = false;
         let friendsCollapsed = false;
         let muted = false;
         let toastTimer = null;
+
+        // --- 로컬 저장소 불러오기 / 저장하기 ---
+        function loadLocalState() {
+            try {
+                const rawState = localStorage.getItem(STORAGE_STATE_KEY);
+                if (rawState) {
+                    const parsed = JSON.parse(rawState);
+                    if (parsed.myProfile && typeof parsed.myProfile === 'object') {
+                        myProfile = { ...myProfile, ...parsed.myProfile };
+                    }
+                    if (parsed.usersMap && typeof parsed.usersMap === 'object') {
+                        usersMap = parsed.usersMap;
+                    }
+                    if (parsed.myFriendsMap && typeof parsed.myFriendsMap === 'object') {
+                        myFriendsMap = parsed.myFriendsMap;
+                    }
+                    if (parsed.roomsMap && typeof parsed.roomsMap === 'object') {
+                        roomsMap = parsed.roomsMap;
+                    }
+                    if (typeof parsed.muted === 'boolean') {
+                        muted = parsed.muted;
+                    }
+                }
+            } catch (err) {
+                console.warn('저장된 상태 불러오기 실패:', err);
+            }
+
+            try {
+                const rawMsgs = localStorage.getItem(STORAGE_MSG_KEY);
+                if (rawMsgs) {
+                    const parsedMsgs = JSON.parse(rawMsgs);
+                    if (Array.isArray(parsedMsgs)) {
+                        allMessages = parsedMsgs;
+                    }
+                }
+            } catch (err) {
+                console.warn('저장된 메시지 불러오기 실패:', err);
+            }
+        }
+
+        function saveLocalState() {
+            // 1. 내 프로필, 친구 목록, 채팅방 목록 저장 (가장 중요)
+            try {
+                const payload = {
+                    myProfile,
+                    usersMap,
+                    myFriendsMap,
+                    roomsMap,
+                    muted
+                };
+                localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(payload));
+            } catch (err) {
+                console.warn('상태 저장 용량 초과 - 프로필 이미지 제외 후 재시도:', err);
+                try {
+                    const slimUsers = {};
+                    Object.keys(usersMap).forEach(uid => {
+                        slimUsers[uid] = { ...usersMap[uid], image: null };
+                    });
+                    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify({
+                        myProfile,
+                        usersMap: slimUsers,
+                        myFriendsMap,
+                        roomsMap,
+                        muted
+                    }));
+                } catch (e2) {
+                    console.error('상태 저장 실패:', e2);
+                }
+            }
+
+            // 2. 최근 대화 내역 저장 (최대 300개 유지, 용량 부족 시 이미지 제외 저장)
+            try {
+                const recent = allMessages.slice(-300);
+                localStorage.setItem(STORAGE_MSG_KEY, JSON.stringify(recent));
+            } catch (err) {
+                try {
+                    const textOnly = allMessages.slice(-150).map(m => ({
+                        ...m,
+                        image: null,
+                        text: m.image ? '(사진)' : m.text
+                    }));
+                    localStorage.setItem(STORAGE_MSG_KEY, JSON.stringify(textOnly));
+                } catch (e2) {
+                    console.warn('메시지 저장 생략:', e2);
+                }
+            }
+        }
 
         // --- 1:1 기본 프로필 아바타 렌더러 ---
         function renderAvatarHTML(profile, sizeClasses = 'w-11 h-11 squircle-md') {
@@ -683,7 +775,7 @@
             reader.readAsDataURL(file);
         }
 
-        // --- 클립보드 복사 (iFrame 및 외부 브라우저 호환) ---
+        // --- 클립보드 복사 ---
         function copyTextToClipboard(text) {
             if (!text) return;
             const textarea = document.createElement('textarea');
@@ -702,11 +794,12 @@
         }
 
         function copyMyUserId() {
-            if (!currentUser) {
+            const uid = currentUser?.uid || myProfile.uid;
+            if (!uid) {
                 showToast('서버에 연결 중입니다. 잠시만 기다려 주세요.');
                 return;
             }
-            copyTextToClipboard(currentUser.uid);
+            copyTextToClipboard(uid);
         }
 
         // --- 유틸리티 ---
@@ -761,15 +854,21 @@
             }, 2600);
         }
 
-        function toggleMute() {
-            muted = !muted;
+        function updateMuteUI() {
             const onIcon = document.getElementById('mute-icon-on');
             const offIcon = document.getElementById('mute-icon-off');
             if (onIcon && offIcon) {
                 onIcon.classList.toggle('hidden', muted);
                 offIcon.classList.toggle('hidden', !muted);
             }
+        }
+
+        function toggleMute() {
+            muted = !muted;
+            updateMuteUI();
+            saveLocalState();
             showToast(muted ? '채팅 알림을 껐습니다 🔕' : '채팅 알림을 켰습니다 🔔');
+            if (currentTab === 'more') renderSidebar();
         }
 
         function updateMyUidDisplays(uidText) {
@@ -779,12 +878,126 @@
             if (pEl) pEl.textContent = uidText;
         }
 
+        // --- "OOO님을 친구 추가하시겠습니까?" 확인 모달 표시 ---
+        function openFriendConfirmModal(candidate) {
+            pendingFriendCandidate = candidate;
+            const profile = candidate.profile || getFriendProfile(candidate.uid);
+            const displayName = profile.name || candidate.uid;
+
+            document.getElementById('friend-confirm-avatar').innerHTML = renderAvatarHTML(profile, 'w-16 h-16 squircle-lg shadow-sm');
+            document.getElementById('friend-confirm-title').textContent = `${displayName}님을 친구 추가하시겠습니까?`;
+
+            let subText = '';
+            if (candidate.isIncoming) {
+                subText = `${displayName}님이 회원님을 친구로 추가했습니다.\n친구 목록에 추가하고 대화를 나눠보세요!`;
+            } else if (candidate.isOffline) {
+                subText = `현재 오프라인 상태이거나 응답이 없습니다.\n그래도 친구 목록에 미리 저장해 두시겠습니까?`;
+            } else {
+                subText = profile.status
+                    ? `"${profile.status}"`
+                    : `코드: ${candidate.uid}`;
+            }
+
+            const subEl = document.getElementById('friend-confirm-sub');
+            subEl.textContent = subText;
+            subEl.classList.add('whitespace-pre-line');
+
+            document.getElementById('friend-confirm-modal').classList.remove('hidden');
+        }
+
+        async function cancelAddFriendAction() {
+            const candidate = pendingFriendCandidate;
+            pendingFriendCandidate = null;
+            closeModal('friend-confirm-modal');
+
+            // Firebase 수신 요청이었다면 정리
+            if (useFirebase && candidate && candidate.requestDocId) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'friendRequests', candidate.requestDocId));
+                } catch (e) {}
+            }
+        }
+
+        async function confirmAddFriendAction() {
+            const candidate = pendingFriendCandidate;
+            pendingFriendCandidate = null;
+            closeModal('friend-confirm-modal');
+            if (!candidate || !currentUser) return;
+
+            const friendUid = candidate.uid;
+            const profile = candidate.profile || getFriendProfile(friendUid);
+            usersMap[friendUid] = {
+                uid: friendUid,
+                name: profile.name || `친구 (${friendUid})`,
+                status: profile.status || '',
+                image: profile.image || null
+            };
+
+            const now = Date.now();
+            const entry = {
+                friendUid,
+                favorite: Boolean(myFriendsMap[friendUid]?.favorite),
+                lastReadAt: now,
+                addedAt: now
+            };
+
+            myFriendsMap[friendUid] = entry;
+
+            const roomId = getRoomId(currentUser.uid, friendUid);
+            if (!roomsMap[roomId]) {
+                roomsMap[roomId] = {
+                    roomId,
+                    participants: [currentUser.uid, friendUid].sort(),
+                    lastMessage: candidate.isOffline ? '친구가 목록에 저장되었습니다.' : '친구로 추가되었습니다.',
+                    lastSenderId: currentUser.uid,
+                    updatedAt: now
+                };
+            }
+
+            saveLocalState();
+
+            if (useFirebase) {
+                try {
+                    const myFriendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
+                    await setDoc(myFriendRef, entry);
+
+                    if (candidate.requestDocId) {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'friendRequests', candidate.requestDocId));
+                    } else if (!candidate.isIncoming) {
+                        // 상대방에게 친구 추가 요청 알림 전송
+                        const reqId = `${currentUser.uid}_${friendUid}`;
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'friendRequests', reqId), {
+                            fromUid: currentUser.uid,
+                            toUid: friendUid,
+                            fromProfile: myProfile,
+                            createdAt: now
+                        });
+                    }
+                } catch (err) {
+                    console.error('Firebase 친구 저장 오류:', err);
+                }
+            } else {
+                // P2P 모드: 상대방이 연결되어 있으면 친구 추가 알림 전송
+                const conn = peerConnections[friendUid];
+                if (conn && conn.open) {
+                    conn.send({ type: 'profile', profile: myProfile });
+                    if (!candidate.isIncoming) {
+                        conn.send({ type: 'friend_request', profile: myProfile });
+                    }
+                }
+            }
+
+            renderSidebar();
+            showToast(`${usersMap[friendUid].name}님이 친구 목록에 저장되었습니다!`);
+            openChatRoom(friendUid);
+        }
+
         // --- 실시간 채팅 초기화 (Firebase 또는 P2P 자동 분기) ---
         async function initRealtimeChat() {
             if (useFirebase) {
                 await initFirebaseChat();
             } else {
-                initP2PChat();
+                initP2PChat(false);
             }
         }
 
@@ -802,7 +1015,6 @@
                 myProfile.uid = currentUser.uid;
                 updateMyUidDisplays(currentUser.uid);
 
-                // 내 공개 프로필 문서 확인 및 생성
                 const myUserRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
                 const mySnap = await getDoc(myUserRef);
                 if (mySnap.exists()) {
@@ -812,17 +1024,18 @@
                         uid: currentUser.uid,
                         name: myProfile.name,
                         status: myProfile.status,
-                        image: null,
+                        image: myProfile.image || null,
                         updatedAt: Date.now()
                     });
                 }
 
+                saveLocalState();
                 startFirestoreListeners();
                 renderSidebar();
             } catch (err) {
                 console.error('Firebase 인증 오류, P2P 모드로 전환합니다:', err);
                 useFirebase = false;
-                initP2PChat();
+                initP2PChat(false);
             }
         }
 
@@ -831,7 +1044,7 @@
 
             const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
             onSnapshot(usersCol, (snapshot) => {
-                const nextUsers = {};
+                const nextUsers = { ...usersMap };
                 snapshot.forEach(docSnap => {
                     nextUsers[docSnap.id] = { uid: docSnap.id, ...docSnap.data() };
                 });
@@ -839,6 +1052,7 @@
                 if (usersMap[currentUser.uid]) {
                     myProfile = { ...myProfile, ...usersMap[currentUser.uid] };
                 }
+                saveLocalState();
                 updateActiveChatHeader();
                 renderSidebar();
             }, (err) => console.error('users 구독 오류:', err));
@@ -850,6 +1064,7 @@
                     nextFriends[docSnap.id] = { friendUid: docSnap.id, ...docSnap.data() };
                 });
                 myFriendsMap = nextFriends;
+                saveLocalState();
                 updateActiveChatHeader();
                 renderSidebar();
             }, (err) => console.error('friends 구독 오류:', err));
@@ -864,6 +1079,7 @@
                     }
                 });
                 roomsMap = nextRooms;
+                saveLocalState();
                 renderSidebar();
             }, (err) => console.error('rooms 구독 오류:', err));
 
@@ -874,6 +1090,7 @@
                     list.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 allMessages = list;
+                saveLocalState();
 
                 if (activeFriendId) {
                     renderMessages();
@@ -881,21 +1098,52 @@
                 }
                 renderSidebar();
             }, (err) => console.error('messages 구독 오류:', err));
+
+            // 상대방이 나를 친구 추가했을 때 확인 팝업 띄우기
+            const reqsCol = collection(db, 'artifacts', appId, 'public', 'data', 'friendRequests');
+            onSnapshot(reqsCol, (snapshot) => {
+                snapshot.forEach(docSnap => {
+                    const req = docSnap.data();
+                    if (req.toUid === currentUser.uid && req.fromUid && !myFriendsMap[req.fromUid]) {
+                        if (handledRequestIds.has(docSnap.id)) return;
+                        handledRequestIds.add(docSnap.id);
+
+                        const fromProfile = req.fromProfile || getFriendProfile(req.fromUid);
+                        usersMap[req.fromUid] = { ...fromProfile, uid: req.fromUid };
+                        openFriendConfirmModal({
+                            uid: req.fromUid,
+                            profile: usersMap[req.fromUid],
+                            isIncoming: true,
+                            isOffline: false,
+                            requestDocId: docSnap.id
+                        });
+                    }
+                });
+            }, (err) => console.error('friendRequests 구독 오류:', err));
         }
 
-        // 2) GitHub Pages 등 외부 호스팅용 PeerJS P2P 실시간 모드
-        function initP2PChat() {
+        // 2) GitHub Pages 등 외부 호스팅용 PeerJS P2P 실시간 모드 (저장된 내 친구 코드 유지)
+        function initP2PChat(forceNewId = false) {
             if (typeof Peer === 'undefined') {
                 updateMyUidDisplays('실시간 서버 로드 실패');
                 showToast('네트워크 연결을 확인한 뒤 새로고침해 주세요.');
                 return;
             }
 
-            const newId = generateShortPeerId();
-            updateMyUidDisplays('친구 코드 발급 중...');
+            if (peer) {
+                try { peer.destroy(); } catch (e) {}
+                peer = null;
+            }
+
+            // 기존 저장된 내 친구 코드가 있으면 재사용해 새로고침해도 코드 유지
+            let targetId = (!forceNewId && myProfile.uid && myProfile.uid.startsWith('kt-'))
+                ? myProfile.uid
+                : generateShortPeerId();
+
+            updateMyUidDisplays(targetId + ' (연결 중...)');
 
             try {
-                peer = new Peer(newId, { debug: 1 });
+                peer = new Peer(targetId, { debug: 1 });
             } catch (err) {
                 console.error('Peer 생성 실패:', err);
                 showToast('실시간 연결 초기화에 실패했습니다.');
@@ -903,11 +1151,16 @@
             }
 
             peer.on('open', (id) => {
+                peerRetryCount = 0;
                 currentUser = { uid: id };
                 myProfile.uid = id;
                 usersMap[id] = { ...myProfile };
                 updateMyUidDisplays(id);
+                saveLocalState();
                 renderSidebar();
+
+                // 저장된 친구들과 백그라운드 자동 재연결 시도
+                reconnectSavedFriends();
             });
 
             peer.on('connection', (conn) => {
@@ -917,16 +1170,34 @@
             peer.on('error', (err) => {
                 console.error('PeerJS 오류:', err);
                 if (err.type === 'unavailable-id') {
-                    // 중복 ID 발생 시 새 코드로 재시도
-                    setTimeout(() => initP2PChat(), 300);
+                    // 방금 새로고침해서 이전 소켓이 아직 안 닫혔을 수 있으므로 1회 재시도 후 새 코드 발급
+                    if (!forceNewId && peerRetryCount < 1) {
+                        peerRetryCount++;
+                        setTimeout(() => initP2PChat(false), 1500);
+                    } else {
+                        initP2PChat(true);
+                    }
                 } else if (err.type === 'peer-unavailable') {
-                    // 연결 대기 중인 친구 추가 요청 거부
                     Object.keys(pendingConnectResolvers).forEach(uid => {
                         const pending = pendingConnectResolvers[uid];
                         clearTimeout(pending.timer);
                         delete pendingConnectResolvers[uid];
-                        pending.reject(new Error('상대방이 현재 접속 중이 아니거나 코드가 잘못되었습니다.'));
+                        pending.reject(new Error('상대방이 현재 오프라인이거나 코드가 잘못되었습니다.'));
                     });
+                }
+            });
+        }
+
+        function reconnectSavedFriends() {
+            if (!peer || !peer.open) return;
+            Object.keys(myFriendsMap).forEach(friendUid => {
+                if (friendUid === currentUser?.uid) return;
+                if (peerConnections[friendUid] && peerConnections[friendUid].open) return;
+                try {
+                    const conn = peer.connect(friendUid, { reliable: true });
+                    setupP2PConnection(conn);
+                } catch (e) {
+                    // 오프라인 친구는 무시
                 }
             });
         }
@@ -936,10 +1207,8 @@
             peerConnections[peerUid] = conn;
 
             conn.on('open', () => {
-                // 연결되면 내 최신 프로필 전송
                 conn.send({ type: 'profile', profile: myProfile });
 
-                // 연결 대기 Promise가 있으면 성공 처리
                 if (pendingConnectResolvers[peerUid]) {
                     clearTimeout(pendingConnectResolvers[peerUid].timer);
                     pendingConnectResolvers[peerUid].resolve(conn);
@@ -958,7 +1227,7 @@
             });
 
             conn.on('error', (err) => {
-                console.error('P2P 연결 오류:', err);
+                console.warn('P2P 연결 오류:', err);
                 if (pendingConnectResolvers[peerUid]) {
                     clearTimeout(pendingConnectResolvers[peerUid].timer);
                     pendingConnectResolvers[peerUid].reject(err);
@@ -977,19 +1246,34 @@
                     status: data.profile.status || '',
                     image: data.profile.image || null
                 };
-                // 상대가 먼저 연결했을 때 채팅방 목록에 표시되도록 방 메타데이터 준비
-                const roomId = getRoomId(currentUser.uid, peerUid);
-                if (!roomsMap[roomId]) {
-                    roomsMap[roomId] = {
-                        roomId,
-                        participants: [currentUser.uid, peerUid].sort(),
-                        lastMessage: '실시간으로 연결되었습니다.',
-                        lastSenderId: peerUid,
-                        updatedAt: Date.now()
-                    };
+                saveLocalState();
+
+                // 친구 조회 대기 중인 프로미스가 있으면 프로필 전달
+                if (pendingProfileResolvers[peerUid]) {
+                    clearTimeout(pendingProfileResolvers[peerUid].timer);
+                    pendingProfileResolvers[peerUid].resolve(usersMap[peerUid]);
+                    delete pendingProfileResolvers[peerUid];
                 }
+
                 updateActiveChatHeader();
                 renderSidebar();
+            } else if (data.type === 'friend_request' && data.profile) {
+                usersMap[peerUid] = {
+                    uid: peerUid,
+                    name: data.profile.name || `친구 (${peerUid})`,
+                    status: data.profile.status || '',
+                    image: data.profile.image || null
+                };
+                saveLocalState();
+
+                if (!myFriendsMap[peerUid]) {
+                    openFriendConfirmModal({
+                        uid: peerUid,
+                        profile: usersMap[peerUid],
+                        isIncoming: true,
+                        isOffline: false
+                    });
+                }
             } else if (data.type === 'message' && data.message) {
                 const msg = data.message;
                 const roomId = getRoomId(currentUser.uid, peerUid);
@@ -1011,6 +1295,8 @@
                     updatedAt: msg.timestamp || Date.now()
                 };
 
+                saveLocalState();
+
                 if (activeFriendId === peerUid) {
                     renderMessages();
                     markRoomAsRead(peerUid);
@@ -1022,10 +1308,10 @@
             }
         }
 
-        function connectToP2PPeer(friendUid) {
+        function connectToP2PPeer(friendUid, timeoutMs = 4500) {
             return new Promise((resolve, reject) => {
                 if (!peer || !peer.open) {
-                    reject(new Error('내 친구 코드가 아직 발급되지 않았습니다. 잠시 후 다시 시도해 주세요.'));
+                    reject(new Error('내 친구 코드가 아직 연결되지 않았습니다.'));
                     return;
                 }
                 const existing = peerConnections[friendUid];
@@ -1039,27 +1325,40 @@
                 const timer = setTimeout(() => {
                     if (pendingConnectResolvers[friendUid]) {
                         delete pendingConnectResolvers[friendUid];
-                        reject(new Error('연결 시간이 초과되었습니다. 친구가 사이트를 켜두고 있는지 확인해 주세요.'));
+                        reject(new Error('연결 시간이 초과되었습니다.'));
                     }
-                }, 8000);
+                }, timeoutMs);
 
                 pendingConnectResolvers[friendUid] = { resolve, reject, timer };
                 setupP2PConnection(conn);
             });
         }
 
+        function waitForPeerProfile(friendUid, timeoutMs = 2000) {
+            return new Promise((resolve) => {
+                if (usersMap[friendUid] && usersMap[friendUid].name && !usersMap[friendUid].name.startsWith('친구 (')) {
+                    resolve(usersMap[friendUid]);
+                    return;
+                }
+                const timer = setTimeout(() => {
+                    delete pendingProfileResolvers[friendUid];
+                    resolve(getFriendProfile(friendUid));
+                }, timeoutMs);
+                pendingProfileResolvers[friendUid] = { resolve, timer };
+            });
+        }
+
         async function markRoomAsRead(peerUid) {
             if (!currentUser || !myFriendsMap[peerUid]) return;
             const now = Date.now();
+            myFriendsMap[peerUid].lastReadAt = now;
+            saveLocalState();
+
             if (useFirebase) {
                 try {
                     const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', peerUid);
                     await updateDoc(friendRef, { lastReadAt: now });
-                } catch (e) {
-                    // 무시
-                }
-            } else {
-                myFriendsMap[peerUid].lastReadAt = now;
+                } catch (e) {}
             }
         }
 
@@ -1107,8 +1406,9 @@
 
         // --- 읽지 않은 메시지 계산 ---
         function getUnreadCountForPeer(peerUid) {
-            if (!currentUser || activeFriendId === peerUid) return 0;
-            const roomId = getRoomId(currentUser.uid, peerUid);
+            const myUid = currentUser?.uid || myProfile.uid;
+            if (!myUid || activeFriendId === peerUid) return 0;
+            const roomId = getRoomId(myUid, peerUid);
             const lastRead = myFriendsMap[peerUid]?.lastReadAt || 0;
             return allMessages.filter(m =>
                 m.roomId === roomId &&
@@ -1118,7 +1418,8 @@
         }
 
         function updateUnreadBadges() {
-            if (!currentUser) return;
+            const myUid = currentUser?.uid || myProfile.uid;
+            if (!myUid) return;
             const peerIds = getAllChatPeerIds();
             const totalUnread = peerIds.reduce((sum, uid) => sum + getUnreadCountForPeer(uid), 0);
 
@@ -1135,12 +1436,13 @@
         }
 
         function getAllChatPeerIds() {
-            if (!currentUser) return [];
+            const myUid = currentUser?.uid || myProfile.uid;
+            if (!myUid) return Object.keys(myFriendsMap);
             const set = new Set(Object.keys(myFriendsMap));
             Object.values(roomsMap).forEach(room => {
                 if (Array.isArray(room.participants)) {
                     room.participants.forEach(p => {
-                        if (p !== currentUser.uid) set.add(p);
+                        if (p !== myUid) set.add(p);
                     });
                 }
             });
@@ -1150,21 +1452,24 @@
         // --- 즐겨찾기 토글 ---
         async function toggleFavorite(friendUid, e) {
             if (e) e.stopPropagation();
-            if (!currentUser) return;
             const existing = myFriendsMap[friendUid];
             if (!existing) {
                 showToast('먼저 친구 추가를 해주세요.');
                 return;
             }
             const nextFav = !existing.favorite;
-            if (useFirebase) {
-                const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
-                await updateDoc(friendRef, { favorite: nextFav });
-            } else {
-                myFriendsMap[friendUid].favorite = nextFav;
-                updateActiveChatHeader();
-                renderSidebar();
+            myFriendsMap[friendUid].favorite = nextFav;
+            saveLocalState();
+
+            if (useFirebase && currentUser) {
+                try {
+                    const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
+                    await updateDoc(friendRef, { favorite: nextFav });
+                } catch (err) {}
             }
+
+            updateActiveChatHeader();
+            renderSidebar();
             const profile = getFriendProfile(friendUid);
             showToast(nextFav ? `${profile.name}님을 즐겨찾기에 추가했습니다.` : `${profile.name}님을 즐겨찾기에서 해제했습니다.`);
         }
@@ -1180,13 +1485,13 @@
             const fav = Boolean(myFriendsMap[friendUid]?.favorite);
             const isActive = activeFriendId === friendUid;
             return `
-                <div onclick="openChatRoom('${friendUid}')" class="group flex items-center space-x-3 py-2 px-1.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F8F9]'}">
+                <div onclick="openChatRoom('${escapeHTML(friendUid)}')" class="group flex items-center space-x-3 py-2 px-1.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F8F9]'}">
                     ${renderAvatarHTML(friend, 'w-11 h-11 squircle-md')}
                     <div class="flex-1 min-w-0">
                         <div class="font-semibold text-[#191919] text-[13.5px] truncate">${escapeHTML(friend.name)}</div>
                         <div class="text-[11.5px] text-gray-400 truncate mt-0.5">${escapeHTML(friend.status || '')}</div>
                     </div>
-                    <button onclick="toggleFavorite('${friendUid}', event)" class="opacity-0 group-hover:opacity-100 p-1.5 text-gray-400 hover:text-yellow-500 transition" title="즐겨찾기">
+                    <button onclick="toggleFavorite('${escapeHTML(friendUid)}', event)" class="opacity-0 group-hover:opacity-100 p-1.5 text-gray-400 hover:text-yellow-500 transition" title="즐겨찾기">
                         ${fav ? '★' : '☆'}
                     </button>
                 </div>
@@ -1197,10 +1502,10 @@
         function renderSidebar() {
             const container = document.getElementById('sidebar-content');
             const keyword = (document.getElementById('search-input').value || '').trim().toLowerCase();
+            const myUid = currentUser?.uid || myProfile.uid || '';
             container.innerHTML = '';
 
             if (currentTab === 'friends') {
-                // 1. 내 프로필 + 내 친구 코드 복사 카드
                 container.insertAdjacentHTML('beforeend', `
                     <div onclick="openProfileModal()" class="flex items-center space-x-3.5 py-2.5 px-1 rounded-2xl hover:bg-[#F7F8F9] cursor-pointer transition">
                         ${renderAvatarHTML(myProfile, 'w-14 h-14 squircle-lg')}
@@ -1216,7 +1521,7 @@
                     <div class="mb-2.5 px-2.5 py-2 bg-[#F8F9FA] rounded-xl border border-gray-100 flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <div class="text-[10px] font-semibold text-gray-400">내 친구 코드 (친구에게 알려주세요)</div>
-                            <div class="text-[11px] font-mono text-gray-700 break-all select-all leading-snug mt-0.5">${escapeHTML(myProfile.uid || '코드 발급 중...')}</div>
+                            <div class="text-[11px] font-mono text-gray-700 break-all select-all leading-snug mt-0.5">${escapeHTML(myUid || '코드 발급 중...')}</div>
                         </div>
                         <button onclick="copyMyUserId()" class="px-2.5 py-1.5 bg-white hover:bg-gray-100 border border-gray-200 text-[#191919] font-semibold text-[11px] rounded-lg shrink-0 transition">
                             복사
@@ -1224,14 +1529,12 @@
                     </div>
                 `);
 
-                // 2. 친구 목록 필터링
                 const friendIds = Object.keys(myFriendsMap);
                 const filteredIds = friendIds.filter(uid => {
                     const p = getFriendProfile(uid);
                     return p.name.toLowerCase().includes(keyword) || (p.status || '').toLowerCase().includes(keyword);
                 });
 
-                // 즐겨찾기 섹션
                 const favIds = filteredIds.filter(uid => myFriendsMap[uid]?.favorite);
                 if (favIds.length > 0) {
                     container.insertAdjacentHTML('beforeend', `
@@ -1247,7 +1550,6 @@
                     `);
                 }
 
-                // 전체 친구 섹션
                 container.insertAdjacentHTML('beforeend', `
                     <div class="border-t border-gray-100 pt-2.5 mt-2">
                         <div class="flex items-center justify-between px-1 pb-1.5">
@@ -1285,13 +1587,13 @@
                 const peerIds = getAllChatPeerIds()
                     .filter(uid => {
                         const p = getFriendProfile(uid);
-                        const room = roomsMap[getRoomId(currentUser?.uid || '', uid)];
+                        const room = roomsMap[getRoomId(myUid, uid)];
                         const lastMsg = room?.lastMessage || '';
                         return p.name.toLowerCase().includes(keyword) || lastMsg.toLowerCase().includes(keyword);
                     })
                     .sort((a, b) => {
-                        const roomA = roomsMap[getRoomId(currentUser?.uid || '', a)];
-                        const roomB = roomsMap[getRoomId(currentUser?.uid || '', b)];
+                        const roomA = roomsMap[getRoomId(myUid, a)];
+                        const roomB = roomsMap[getRoomId(myUid, b)];
                         return (roomB?.updatedAt || 0) - (roomA?.updatedAt || 0);
                     });
 
@@ -1307,7 +1609,7 @@
 
                 peerIds.forEach(peerUid => {
                     const friend = getFriendProfile(peerUid);
-                    const room = roomsMap[getRoomId(currentUser.uid, peerUid)];
+                    const room = roomsMap[getRoomId(myUid, peerUid)];
                     const unread = getUnreadCountForPeer(peerUid);
                     const isActive = activeFriendId === peerUid;
                     const unreadBadge = unread > 0
@@ -1317,7 +1619,7 @@
                     const timeText = room?.updatedAt ? formatTime(room.updatedAt) : '';
 
                     container.insertAdjacentHTML('beforeend', `
-                        <div onclick="openChatRoom('${peerUid}')" class="flex items-center space-x-3 p-2.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F8F9]'}">
+                        <div onclick="openChatRoom('${escapeHTML(peerUid)}')" class="flex items-center space-x-3 p-2.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F8F9]'}">
                             ${renderAvatarHTML(friend, 'w-12 h-12 squircle-md')}
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between">
@@ -1333,7 +1635,6 @@
                     `);
                 });
             } else {
-                // 더보기 탭
                 container.insertAdjacentHTML('beforeend', `
                     <div class="p-3 bg-[#F8F9FA] rounded-2xl mb-3 flex items-center justify-between">
                         <div class="flex items-center space-x-3">
@@ -1350,7 +1651,7 @@
                             <span class="text-[11px] font-semibold text-gray-500">내 친구 코드 (${useFirebase ? '클라우드' : '실시간 P2P'})</span>
                             <button onclick="copyMyUserId()" class="text-[11px] font-semibold text-blue-600 hover:underline">복사하기</button>
                         </div>
-                        <div class="text-[11px] font-mono text-gray-700 break-all select-all">${escapeHTML(myProfile.uid || '코드 발급 중...')}</div>
+                        <div class="text-[11px] font-mono text-gray-700 break-all select-all">${escapeHTML(myUid || '코드 발급 중...')}</div>
                     </div>
                     <div class="grid grid-cols-2 gap-2.5 text-xs">
                         <button onclick="openAddFriendModal()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 rounded-xl flex flex-col items-center space-y-1.5 transition">
@@ -1391,27 +1692,19 @@
             }
         }
 
-        async function quickAddCurrentPeer() {
-            if (!currentUser || !activeFriendId) return;
-            const entry = {
-                friendUid: activeFriendId,
-                favorite: false,
-                lastReadAt: Date.now(),
-                addedAt: Date.now()
-            };
-            if (useFirebase) {
-                const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', activeFriendId);
-                await setDoc(friendRef, entry);
-            } else {
-                myFriendsMap[activeFriendId] = entry;
-                updateActiveChatHeader();
-                renderSidebar();
-            }
-            showToast(`${getFriendProfile(activeFriendId).name}님을 친구 목록에 추가했습니다!`);
+        function quickAddCurrentPeer() {
+            if (!activeFriendId) return;
+            openFriendConfirmModal({
+                uid: activeFriendId,
+                profile: getFriendProfile(activeFriendId),
+                isIncoming: false,
+                isOffline: false
+            });
         }
 
         function openChatRoom(peerUid) {
-            if (!currentUser) return;
+            const myUid = currentUser?.uid || myProfile.uid;
+            if (!myUid) return;
             activeFriendId = peerUid;
             markRoomAsRead(peerUid);
 
@@ -1469,9 +1762,10 @@
 
         // --- 메시지 렌더링 ---
         function renderMessages() {
-            if (!activeFriendId || !currentUser) return;
+            const myUid = currentUser?.uid || myProfile.uid;
+            if (!activeFriendId || !myUid) return;
             const friend = getFriendProfile(activeFriendId);
-            const roomId = getRoomId(currentUser.uid, activeFriendId);
+            const roomId = getRoomId(myUid, activeFriendId);
 
             const container = document.getElementById('chat-messages');
             const filterKeyword = (document.getElementById('chat-search-input').value || '').trim().toLowerCase();
@@ -1506,7 +1800,7 @@
             }
 
             messages.forEach(msg => {
-                const isMe = msg.senderId === currentUser.uid;
+                const isMe = msg.senderId === myUid;
                 const timeStr = msg.time || formatTime(msg.timestamp || Date.now());
 
                 if (isMe) {
@@ -1678,7 +1972,6 @@
                     showToast('메시지 전송에 실패했습니다. 다시 시도해 주세요.');
                 }
             } else {
-                // P2P 실시간 전송
                 const localMsg = {
                     id: 'm_' + now + '_' + Math.random().toString(36).slice(2, 8),
                     ...msgBody
@@ -1691,15 +1984,16 @@
                     lastSenderId: currentUser.uid,
                     updatedAt: now
                 };
+                saveLocalState();
                 renderMessages();
                 renderSidebar();
 
                 try {
-                    const conn = await connectToP2PPeer(peerUid);
+                    const conn = await connectToP2PPeer(peerUid, 5000);
                     conn.send({ type: 'message', message: localMsg });
                 } catch (err) {
-                    console.error('P2P 전송 실패:', err);
-                    showToast('상대방과 연결이 끊겨 있습니다. 상대방이 창을 열어두었는지 확인해 주세요.');
+                    console.warn('P2P 전송 실패:', err);
+                    showToast('상대방이 현재 오프라인입니다. 상대방이 사이트를 열면 다시 보내주세요.');
                 }
             }
         }
@@ -1760,19 +2054,23 @@
         }
 
         function openAddFriendModal() {
-            if (!currentUser) {
+            const myUid = currentUser?.uid || myProfile.uid;
+            if (!myUid) {
                 showToast('친구 코드를 발급 중입니다. 잠시만 기다려 주세요.');
                 return;
             }
             document.getElementById('friend-uid-input').value = '';
-            document.getElementById('modal-my-uid-text').textContent = currentUser.uid;
+            document.getElementById('modal-my-uid-text').textContent = myUid;
             document.getElementById('add-friend-modal').classList.remove('hidden');
             setTimeout(() => document.getElementById('friend-uid-input').focus(), 50);
         }
 
         async function handleAddFriend(e) {
             e.preventDefault();
-            if (!currentUser) return;
+            if (!currentUser) {
+                showToast('서버에 연결 중입니다. 잠시 후 다시 시도해 주세요.');
+                return;
+            }
 
             const friendUid = document.getElementById('friend-uid-input').value.trim();
             if (!friendUid) return;
@@ -1791,7 +2089,7 @@
 
             const submitBtn = document.getElementById('add-friend-submit-btn');
             submitBtn.disabled = true;
-            submitBtn.textContent = '연결 중...';
+            submitBtn.textContent = '조회 중...';
 
             try {
                 if (useFirebase) {
@@ -1803,49 +2101,39 @@
                         return;
                     }
 
-                    const friendData = targetSnap.data();
-                    const myFriendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
-                    await setDoc(myFriendRef, {
-                        friendUid,
-                        favorite: false,
-                        lastReadAt: Date.now(),
-                        addedAt: Date.now()
-                    });
-
+                    const friendData = { uid: friendUid, ...targetSnap.data() };
                     closeModal('add-friend-modal');
-                    showToast(`${friendData.name || '친구'}님이 친구 목록에 추가되었습니다!`);
-                    openChatRoom(friendUid);
+                    openFriendConfirmModal({
+                        uid: friendUid,
+                        profile: friendData,
+                        isIncoming: false,
+                        isOffline: false
+                    });
                 } else {
-                    // P2P 모드: 상대방에게 직접 연결 시도
-                    await connectToP2PPeer(friendUid);
-
-                    myFriendsMap[friendUid] = {
-                        friendUid,
-                        favorite: false,
-                        lastReadAt: Date.now(),
-                        addedAt: Date.now()
-                    };
-                    const roomId = getRoomId(currentUser.uid, friendUid);
-                    if (!roomsMap[roomId]) {
-                        roomsMap[roomId] = {
-                            roomId,
-                            participants: [currentUser.uid, friendUid].sort(),
-                            lastMessage: '실시간으로 연결되었습니다.',
-                            lastSenderId: currentUser.uid,
-                            updatedAt: Date.now()
-                        };
+                    // P2P 모드: 상대방에게 연결해 프로필을 먼저 조회한 뒤 확인 창 띄우기
+                    let isOffline = false;
+                    let profile = getFriendProfile(friendUid);
+                    try {
+                        await connectToP2PPeer(friendUid, 4000);
+                        profile = await waitForPeerProfile(friendUid, 1800);
+                    } catch (err) {
+                        isOffline = true;
                     }
 
                     closeModal('add-friend-modal');
-                    showToast('친구와 실시간으로 연결되었습니다!');
-                    openChatRoom(friendUid);
+                    openFriendConfirmModal({
+                        uid: friendUid,
+                        profile,
+                        isIncoming: false,
+                        isOffline
+                    });
                 }
             } catch (err) {
-                console.error('친구 추가 오류:', err);
-                showToast(err.message || '친구 연결에 실패했습니다. 코드를 확인해 주세요.');
+                console.error('친구 조회 오류:', err);
+                showToast(err.message || '친구 조회 중 오류가 발생했습니다.');
             } finally {
                 submitBtn.disabled = false;
-                submitBtn.textContent = '친구 추가';
+                submitBtn.textContent = '확인';
             }
         }
 
@@ -1854,8 +2142,9 @@
             document.getElementById('my-profile-preview-wrap').innerHTML = renderAvatarHTML({ image: pendingMyImage }, 'w-20 h-20 squircle-lg shadow-sm');
             document.getElementById('my-name-input').value = myProfile.name;
             document.getElementById('my-status-input').value = myProfile.status || '';
-            if (currentUser) {
-                document.getElementById('profile-my-uid-text').textContent = currentUser.uid;
+            const myUid = currentUser?.uid || myProfile.uid;
+            if (myUid) {
+                document.getElementById('profile-my-uid-text').textContent = myUid;
             }
             document.getElementById('profile-modal').classList.remove('hidden');
         }
@@ -1869,6 +2158,11 @@
             myProfile.name = name;
             myProfile.status = status;
             myProfile.image = pendingMyImage;
+
+            if (currentUser) {
+                usersMap[currentUser.uid] = { ...myProfile, uid: currentUser.uid };
+            }
+            saveLocalState();
 
             if (useFirebase && currentUser) {
                 try {
@@ -1886,18 +2180,14 @@
                     return;
                 }
             } else {
-                if (currentUser) {
-                    usersMap[currentUser.uid] = { ...myProfile };
-                }
-                // 연결된 모든 친구에게 내 변경된 프로필 실시간 브로드캐스트
                 Object.values(peerConnections).forEach(conn => {
                     if (conn && conn.open) {
                         conn.send({ type: 'profile', profile: myProfile });
                     }
                 });
-                renderSidebar();
             }
 
+            renderSidebar();
             closeModal('profile-modal');
             showToast('프로필이 저장되었습니다.');
         }
@@ -1910,19 +2200,19 @@
         }
 
         async function executeDeleteFriend() {
-            if (!activeFriendId || !currentUser) return;
+            if (!activeFriendId) return;
             const targetUid = activeFriendId;
             const friend = getFriendProfile(targetUid);
 
             try {
-                if (useFirebase) {
+                delete myFriendsMap[targetUid];
+                saveLocalState();
+
+                if (useFirebase && currentUser) {
                     await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', targetUid));
-                } else {
-                    delete myFriendsMap[targetUid];
-                    if (peerConnections[targetUid]) {
-                        peerConnections[targetUid].close();
-                        delete peerConnections[targetUid];
-                    }
+                } else if (peerConnections[targetUid]) {
+                    peerConnections[targetUid].close();
+                    delete peerConnections[targetUid];
                 }
                 closeModal('confirm-modal');
                 closeChatRoom();
@@ -1964,6 +2254,8 @@
         window.resetModalImage = resetModalImage;
         window.handleSaveProfile = handleSaveProfile;
         window.executeDeleteFriend = executeDeleteFriend;
+        window.confirmAddFriendAction = confirmAddFriendAction;
+        window.cancelAddFriendAction = cancelAddFriendAction;
         window.confirmSendChatImage = confirmSendChatImage;
         window.openImageViewerById = openImageViewerById;
         window.openChatRoom = openChatRoom;
@@ -1990,8 +2282,10 @@
             }
         });
 
-        // --- 앱 초기화 (UI를 먼저 렌더링해 빈 화면 방지) ---
+        // --- 앱 초기화 ---
         window.addEventListener('DOMContentLoaded', () => {
+            loadLocalState();
+            updateMuteUI();
             initEmojiPicker();
             switchTab('friends');
             initRealtimeChat();
