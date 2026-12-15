@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="theme-color" content="#FFFFFF">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -108,6 +108,16 @@
             padding-bottom: env(safe-area-inset-bottom, 0px);
         }
 
+        :root {
+            --app-vh: 100dvh;
+        }
+
+        html, body {
+            height: var(--app-vh, 100dvh);
+            overflow: hidden;
+            overscroll-behavior: none;
+        }
+
         /* 모바일 모드(실제 모바일 또는 PC에서 모바일 버전 전환 시) 표시 제어 */
         body.mobile-mode #pc-nav-rail,
         body.mobile-mode .pc-window-controls,
@@ -141,15 +151,15 @@
         }
         /* 휴대폰 UI: 세로 16:9(9:16) 비율 유지 + 위아래 100% 꽉 차게 (실제 폰에서는 전체 화면 꽉 참) */
         body.mobile-mode #app-shell {
-            height: 100dvh !important;
+            height: var(--app-vh, 100dvh) !important;
             max-height: none !important;
-            width: min(100vw, calc(100dvh * 9 / 16)) !important;
+            width: min(100vw, calc(var(--app-vh, 100dvh) * 9 / 16)) !important;
             max-width: 100vw !important;
             border-radius: 0 !important;
         }
     </style>
 </head>
-<body class="bg-[#EFEFF1] text-[#191919] font-sans h-[100dvh] w-screen overflow-hidden select-none md:p-5 flex items-center justify-center">
+<body class="bg-[#EFEFF1] text-[#191919] font-sans w-screen overflow-hidden select-none md:p-5 flex items-center justify-center">
 
     <!-- 전체 카카오톡 컨테이너 (PC: 1:1 듀얼 창 / 모바일: 1열 풀스크린 앱) -->
     <div id="app-shell" class="flex flex-col md:flex-row md:gap-5 lg:gap-7 h-full w-full max-w-[960px] md:h-[90vh] md:max-h-[760px] overflow-hidden md:overflow-visible relative">
@@ -333,10 +343,7 @@
                         <!-- 친구 프로필 이미지 (1:1 스쿼클) -->
                         <div id="chat-header-avatar" class="shrink-0"></div>
                         <div class="min-w-0">
-                            <div class="flex items-center space-x-1.5">
-                                <h2 id="chat-header-name" class="text-[14.5px] font-bold text-[#191919] truncate">친구</h2>
-                            </div>
-                            <p id="chat-header-status" class="text-[11px] text-[#4C5C6C] truncate flex items-center gap-1"></p>
+                            <h2 id="chat-header-name" class="text-[15px] font-bold text-[#191919] truncate">친구</h2>
                         </div>
                     </div>
 
@@ -379,14 +386,15 @@
                 <div id="emoji-picker" class="hidden bg-white border-t border-gray-200 p-3 shrink-0">
                     <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-gray-100">
                         <span class="text-[11px] font-semibold text-gray-500">큰 스티커 (클릭 시 바로 전송) & 이모티콘</span>
-                        <button type="button" onclick="toggleEmojiPicker()" class="text-xs text-gray-400 hover:text-gray-600 p-1">✕</button>
+                        <button type="button" onclick="toggleEmojiPicker()" class="text-xs text-gray-400 hover:text-gray-600">✕</button>
                     </div>
-                    <div id="sticker-grid" class="grid grid-cols-4 sm:grid-cols-8 gap-2 mb-2 pb-2 border-b border-gray-100"></div>
-                    <div id="emoji-grid" class="grid grid-cols-7 sm:grid-cols-10 gap-1 max-h-28 overflow-y-auto"></div>
+                    <div id="sticker-grid" class="grid grid-cols-6 sm:grid-cols-8 gap-2 mb-2 pb-2 border-b border-gray-100"></div>
+                    <div id="emoji-grid" class="grid grid-cols-10 gap-1 max-h-24 overflow-y-auto"></div>
                 </div>
 
-                <!-- 공통 사진 파일 선택 Input -->
+                <!-- 공통 사진 파일 선택 Input (갤러리 / 카메라 촬영) -->
                 <input type="file" id="chat-image-input" accept="image/*" class="hidden" onchange="handleChatImageSelect(event)">
+                <input type="file" id="chat-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleChatImageSelect(event)">
 
                 <!-- 하단 메시지 입력창 (PC 버전 전용) -->
                 <div id="pc-input-area" class="bg-white border-t border-gray-200/80 shrink-0 flex flex-col">
@@ -407,11 +415,17 @@
                                         <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/>
                                     </svg>
                                 </button>
-                                <button type="button" onclick="document.getElementById('chat-image-input').click()" class="p-1.5 hover:text-[#191919] hover:bg-gray-100 rounded-lg transition" title="사진 보내기">
+                                <button type="button" onclick="document.getElementById('chat-image-input').click()" class="p-1.5 hover:text-[#191919] hover:bg-gray-100 rounded-lg transition" title="갤러리에서 사진 보내기">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
                                         <rect x="3" y="4" width="18" height="16" rx="2.5"/>
                                         <circle cx="8.5" cy="9.5" r="1.5"/>
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-4.5-4.5L7 20"/>
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="triggerCameraCapture('chat')" class="p-1.5 hover:text-[#191919] hover:bg-gray-100 rounded-lg transition" title="카메라로 지금 찍어 보내기">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8.5A2.5 2.5 0 015.5 6h1.38a1.5 1.5 0 001.24-.66l.76-1.14A1.5 1.5 0 0110.12 3.5h3.76a1.5 1.5 0 011.24.66l.76 1.14a1.5 1.5 0 001.24.66h1.38A2.5 2.5 0 0121 8.5v9a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5v-9z"/>
+                                        <circle cx="12" cy="13" r="3.2"/>
                                     </svg>
                                 </button>
                                 <button type="button" onclick="sendQuickPromise()" class="p-1.5 hover:text-[#191919] hover:bg-gray-100 rounded-lg transition" title="약속 잡기">
@@ -483,10 +497,10 @@
 
                     <!-- 모바일 + 첨부 서랍 -->
                     <div id="mobile-attach-drawer" class="hidden border-t border-gray-100 bg-white px-4 py-4">
-                        <div class="grid grid-cols-4 gap-3 text-center">
+                        <div class="grid grid-cols-5 gap-2 text-center">
                             <button type="button" onclick="closeMobileAttachDrawer(); document.getElementById('chat-image-input').click()" class="flex flex-col items-center space-y-1.5 active:scale-95 transition">
-                                <div class="w-12 h-12 rounded-2xl bg-[#66C971] text-white flex items-center justify-center shadow-xs">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <div class="w-11 h-11 rounded-2xl bg-[#66C971] text-white flex items-center justify-center shadow-xs">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <rect x="3" y="4" width="18" height="16" rx="2.5"/>
                                         <circle cx="8.5" cy="9.5" r="1.5"/>
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-4.5-4.5L7 20"/>
@@ -494,9 +508,18 @@
                                 </div>
                                 <span class="text-[11px] font-medium text-gray-700">앨범</span>
                             </button>
+                            <button type="button" onclick="closeMobileAttachDrawer(); triggerCameraCapture('chat')" class="flex flex-col items-center space-y-1.5 active:scale-95 transition">
+                                <div class="w-11 h-11 rounded-2xl bg-[#4A5568] text-white flex items-center justify-center shadow-xs">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8.5A2.5 2.5 0 015.5 6h1.38a1.5 1.5 0 001.24-.66l.76-1.14A1.5 1.5 0 0110.12 3.5h3.76a1.5 1.5 0 011.24.66l.76 1.14a1.5 1.5 0 001.24.66h1.38A2.5 2.5 0 0121 8.5v9a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5v-9z"/>
+                                        <circle cx="12" cy="13" r="3.2"/>
+                                    </svg>
+                                </div>
+                                <span class="text-[11px] font-medium text-gray-700">카메라</span>
+                            </button>
                             <button type="button" onclick="closeMobileAttachDrawer(); toggleEmojiPicker()" class="flex flex-col items-center space-y-1.5 active:scale-95 transition">
-                                <div class="w-12 h-12 rounded-2xl bg-[#FEE500] text-[#3A1D1D] flex items-center justify-center shadow-xs">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <div class="w-11 h-11 rounded-2xl bg-[#FEE500] text-[#3A1D1D] flex items-center justify-center shadow-xs">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <circle cx="12" cy="12" r="9"/>
                                         <path stroke-linecap="round" d="M8.5 14.5c.8 1.2 2 1.8 3.5 1.8s2.7-.6 3.5-1.8"/>
                                         <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/>
@@ -506,8 +529,8 @@
                                 <span class="text-[11px] font-medium text-gray-700">이모티콘</span>
                             </button>
                             <button type="button" onclick="closeMobileAttachDrawer(); sendQuickPromise()" class="flex flex-col items-center space-y-1.5 active:scale-95 transition">
-                                <div class="w-12 h-12 rounded-2xl bg-[#4F8EF7] text-white flex items-center justify-center shadow-xs">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <div class="w-11 h-11 rounded-2xl bg-[#4F8EF7] text-white flex items-center justify-center shadow-xs">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <rect x="3" y="4" width="18" height="18" rx="2"/>
                                         <path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4"/>
                                     </svg>
@@ -515,8 +538,8 @@
                                 <span class="text-[11px] font-medium text-gray-700">약속 잡기</span>
                             </button>
                             <button type="button" onclick="closeMobileAttachDrawer(); sendSticker('❤️')" class="flex flex-col items-center space-y-1.5 active:scale-95 transition">
-                                <div class="w-12 h-12 rounded-2xl bg-[#FF6B6B] text-white flex items-center justify-center shadow-xs">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <div class="w-11 h-11 rounded-2xl bg-[#FF6B6B] text-white flex items-center justify-center shadow-xs">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
                                     </svg>
                                 </div>
@@ -544,11 +567,15 @@
                 <div class="flex flex-col items-center space-y-2.5">
                     <div id="my-profile-preview" class="w-20 h-20 squircle-lg overflow-hidden shadow-xs cursor-pointer" onclick="document.getElementById('my-image-input').click()" title="클릭해서 사진 변경"></div>
                     <input type="file" id="my-image-input" accept="image/*" class="hidden" onchange="handleMyImageSelect(event)">
-                    <div class="flex items-center space-x-2">
-                        <button type="button" onclick="document.getElementById('my-image-input').click()" class="px-3 py-1.5 bg-[#F4F4F5] hover:bg-gray-200 text-xs font-semibold text-[#191919] rounded-lg transition">
-                            사진 선택 (1:1)
+                    <input type="file" id="my-camera-input" accept="image/*" capture="user" class="hidden" onchange="handleMyImageSelect(event)">
+                    <div class="flex flex-wrap items-center justify-center gap-1.5">
+                        <button type="button" onclick="document.getElementById('my-image-input').click()" class="px-2.5 py-1.5 bg-[#F4F4F5] hover:bg-gray-200 text-xs font-semibold text-[#191919] rounded-lg transition">
+                            갤러리 (1:1)
                         </button>
-                        <button type="button" onclick="resetMyImage()" class="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-xs font-medium text-gray-600 rounded-lg transition">
+                        <button type="button" onclick="triggerCameraCapture('profile')" class="px-2.5 py-1.5 bg-[#F4F4F5] hover:bg-gray-200 text-xs font-semibold text-[#191919] rounded-lg transition">
+                            카메라 촬영
+                        </button>
+                        <button type="button" onclick="resetMyImage()" class="px-2.5 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-xs font-medium text-gray-600 rounded-lg transition">
                             기본 이미지
                         </button>
                     </div>
@@ -680,6 +707,25 @@
             <div class="flex space-x-2">
                 <button type="button" onclick="closeDeleteFriendModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition">취소</button>
                 <button type="button" onclick="confirmDeleteFriend()" class="flex-1 py-2.5 bg-[#FF5442] hover:bg-[#E64534] text-white text-xs font-bold rounded-xl transition">삭제</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 모달 7: 카메라 실시간 촬영 모달 (PC 웹캠 fallback) -->
+    <!-- ========================================== -->
+    <div id="webcam-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-[360px] p-4 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-[#191919]">카메라 촬영</h3>
+                <button type="button" onclick="closeWebcamModal()" class="text-gray-400 hover:text-gray-600 p-1">✕</button>
+            </div>
+            <div class="bg-black rounded-xl overflow-hidden flex items-center justify-center aspect-[4/3] mb-4">
+                <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            </div>
+            <div class="flex space-x-2">
+                <button type="button" onclick="closeWebcamModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition">취소</button>
+                <button type="button" onclick="captureWebcamFrame()" class="flex-1 py-2.5 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-xs font-bold rounded-xl transition">촬영하기</button>
             </div>
         </div>
     </div>
@@ -976,7 +1022,6 @@
 
         function saveLocalMessages() {
             try {
-                // 최근 400개 메시지 유지
                 if (allMessages.length > 400) {
                     allMessages = allMessages.slice(-400);
                 }
@@ -1055,7 +1100,6 @@
         function isMobileLayout() {
             if (uiModePref === 'mobile') return true;
             if (uiModePref === 'pc') return false;
-            // 자동 감지: 스마트폰 기기이거나 화면 폭이 좁으면 휴대폰 UI, PC면 PC UI
             return detectedDevice.isMobile || window.innerWidth < 768;
         }
 
@@ -1089,16 +1133,17 @@
 
             if (mobile) {
                 // 휴대폰 카톡 UI: 세로 16:9(9:16) 비율로 위아래 여백 없이 100% 꽉 차게 표시
-                appShell.className = 'flex flex-col h-[100dvh] overflow-hidden relative bg-white shadow-[0_0_24px_rgba(0,0,0,0.08)]';
+                appShell.className = 'flex flex-col overflow-hidden relative bg-white shadow-[0_0_24px_rgba(0,0,0,0.08)]';
                 leftWindow.className = 'flex flex-row flex-1 basis-0 min-w-0 h-full w-full bg-white overflow-hidden';
                 chatPanel.className = 'flex flex-col flex-1 basis-0 min-w-0 bg-[#B2C7D9] h-full w-full overflow-hidden relative';
             } else {
                 // PC 카톡 원본 1:1 듀얼 창 레이아웃
-                appShell.className = 'flex flex-row gap-3 md:gap-5 lg:gap-7 h-full w-full max-w-[960px] md:h-[90vh] md:max-h-[760px] overflow-hidden md:overflow-visible relative';
+                appShell.className = 'flex flex-col md:flex-row md:gap-5 lg:gap-7 h-full w-full max-w-[960px] md:h-[90vh] md:max-h-[760px] overflow-hidden md:overflow-visible relative';
                 leftWindow.className = 'flex flex-row flex-1 basis-0 min-w-0 h-full bg-white md:rounded-2xl md:shadow-[0_10px_32px_rgba(0,0,0,0.08)] md:border md:border-gray-200/90 overflow-hidden';
-                chatPanel.className = 'flex flex-col flex-1 basis-0 min-w-0 bg-[#B2C7D9] h-full md:rounded-2xl md:shadow-[0_10px_32px_rgba(0,0,0,0.08)] md:border md:border-gray-200/90 overflow-hidden relative';
+                chatPanel.className = 'hidden md:flex flex-col flex-1 basis-0 min-w-0 bg-[#B2C7D9] h-full md:rounded-2xl md:shadow-[0_10px_32px_rgba(0,0,0,0.08)] md:border md:border-gray-200/90 overflow-hidden relative';
             }
 
+            // 활성화된 채팅방 여부에 따른 패널 표시 제어
             if (mobile) {
                 if (activeFriendId) {
                     leftWindow.classList.add('hidden');
@@ -1123,276 +1168,234 @@
             }
         }
 
-        function setUiMode(mode) {
-            if (mode !== 'auto' && mode !== 'mobile' && mode !== 'pc') return;
-            uiModePref = mode;
+        function setUiModePreference(pref) {
+            uiModePref = pref;
             saveLocalState();
             applyLayoutMode();
-            renderSidebar();
-
-            if (mode === 'auto') {
-                showToast(`자동 감지 모드 (${detectedDevice.name} 맞춤 UI)`);
-            } else if (mode === 'mobile') {
-                showToast('휴대폰 카톡 UI로 전환했습니다 📱');
-            } else {
-                showToast('PC 카톡 UI로 전환했습니다 💻');
-            }
+            if (currentTab === 'more') renderSidebar();
+            const labelMap = {
+                auto: `자동 감지 (${detectedDevice.name})`,
+                mobile: '휴대폰 카톡 UI (16:9)',
+                pc: 'PC 카톡 UI'
+            };
+            showToast(`${labelMap[pref]} 모드로 전환되었습니다.`);
         }
 
         function toggleMobileMode() {
-            setUiMode(isMobileLayout() ? 'pc' : 'mobile');
+            const nextPref = isMobileLayout() ? 'pc' : 'mobile';
+            setUiModePreference(nextPref);
         }
 
         // ==========================================
-        // 5. 실시간 P2P 채팅 (PeerJS)
+        // 5. 실시간 P2P 연결 (PeerJS 동적 로드 + Canvas 미리보기 안전 대응)
         // ==========================================
-        function isNativeWebSocket() {
-            try {
-                if (typeof window.WebSocket !== 'function') return false;
-                const wsSource = Function.prototype.toString.call(window.WebSocket);
-                // Canvas 샌드박스에서 WebSocket을 래핑/차단한 경우 네이티브 시그니처와 일치하지 않음
-                return /^function\s+WebSocket\s*\(\)\s*\{\s*\[native code\]\s*\}$/.test(wsSource);
-            } catch (e) {
-                return false;
-            }
-        }
-
         function isCanvasPreviewEnv() {
+            const host = window.location.hostname || '';
+            const href = window.location.href || '';
+            const ref = document.referrer || '';
+            let isInIframe = false;
             try {
-                // Canvas 미리보기 등 iframe/샌드박스 환경 감지 (GitHub Pages 등 단독 배포 페이지에서는 false)
-                if (window.self !== window.top || window.frameElement !== null) {
-                    return true;
-                }
-                const proto = window.location.protocol;
-                const host = (window.location.hostname || '').toLowerCase();
-                const ref = (document.referrer || '').toLowerCase();
-                if ((proto !== 'https:' && proto !== 'http:') || window.location.origin === 'null') {
-                    return true;
-                }
-                if (
-                    host.includes('usercontent.goog') ||
-                    host.includes('googleusercontent.com') ||
-                    host.includes('gemini.google.com') ||
-                    host.includes('gstatic.com') ||
-                    host.includes('aistudio.google.com') ||
-                    ref.includes('gemini.google.com')
-                ) {
-                    return true;
-                }
-                if (window.location.ancestorOrigins && window.location.ancestorOrigins.length > 0) {
-                    return true;
-                }
-                if (!isNativeWebSocket()) {
-                    return true;
-                }
+                isInIframe = window.self !== window.top;
             } catch (e) {
-                return true;
+                isInIframe = true;
             }
-            return false;
+            let ancestorMatch = false;
+            try {
+                if (window.location.ancestorOrigins) {
+                    for (let i = 0; i < window.location.ancestorOrigins.length; i++) {
+                        const orig = window.location.ancestorOrigins[i] || '';
+                        if (orig.includes('googleusercontent.com') || orig.includes('gemini') || orig.includes('ai.studio')) {
+                            ancestorMatch = true;
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            return (
+                isInIframe ||
+                ancestorMatch ||
+                host.includes('googleusercontent.com') ||
+                host.includes('webcontainer') ||
+                href.startsWith('blob:') ||
+                href.startsWith('data:') ||
+                ref.includes('gemini.google.com') ||
+                ref.includes('aistudio.google.com')
+            );
         }
 
-        function loadPeerJsScript() {
+        function updatePeerStatusBadge(text, isOnline) {
+            peerStatusText = text;
+            peerReady = Boolean(isOnline);
+            const pill = document.getElementById('peer-status-pill');
+            if (pill) {
+                pill.textContent = text;
+                pill.className = isOnline
+                    ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700'
+                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600';
+            }
+        }
+
+        function loadPeerJSScript() {
             return new Promise((resolve, reject) => {
-                if (typeof window.Peer !== 'undefined') {
-                    return resolve();
-                }
-                const existing = document.querySelector('script[data-peerjs-sdk="true"]');
-                if (existing) {
-                    existing.addEventListener('load', () => resolve(), { once: true });
-                    existing.addEventListener('error', () => reject(new Error('peerjs-load-failed')), { once: true });
+                if (window.Peer) {
+                    resolve();
                     return;
                 }
                 const script = document.createElement('script');
                 script.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
                 script.async = true;
-                script.dataset.peerjsSdk = 'true';
                 script.onload = () => resolve();
-                script.onerror = () => reject(new Error('peerjs-load-failed'));
+                script.onerror = () => reject(new Error('PeerJS 로드 실패'));
                 document.head.appendChild(script);
             });
         }
 
-        function updatePeerStatusBadge(text, isOnline) {
-            peerStatusText = text;
-            const pill = document.getElementById('peer-status-pill');
-            if (pill) {
-                pill.textContent = text;
-                pill.className = isOnline
-                    ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700'
-                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600';
-            }
-        }
-
         async function initRealtimeChat() {
             if (isCanvasPreviewEnv()) {
-                peerReady = false;
                 updatePeerStatusBadge('미리보기 모드 (배포 시 실시간)', false);
                 return;
             }
 
             try {
-                updatePeerStatusBadge('서버 연결 중...', false);
-                await loadPeerJsScript();
-            } catch (e) {
-                peerReady = false;
-                updatePeerStatusBadge('오프라인 모드', false);
-                return;
-            }
+                await loadPeerJSScript();
+                if (!window.Peer) {
+                    updatePeerStatusBadge('오프라인 모드', false);
+                    return;
+                }
 
-            if (typeof window.Peer === 'undefined') {
-                updatePeerStatusBadge('오프라인 모드', false);
-                return;
-            }
-
-            try {
-                peer = new window.Peer(myProfile.uid, { debug: 0 });
+                peer = new window.Peer(myProfile.uid, {
+                    debug: 0
+                });
 
                 peer.on('open', (id) => {
-                    peerReady = true;
                     myProfile.uid = id;
                     saveLocalState();
-                    updatePeerStatusBadge('온라인 연결됨', true);
-                    const codeEl = document.getElementById('my-code-display');
-                    if (codeEl) codeEl.textContent = id;
-                    renderSidebar();
-
+                    updatePeerStatusBadge('실시간 연결됨', true);
                     // 저장된 친구들에게 자동 재연결 시도
-                    Object.keys(myFriendsMap).forEach(friendUid => {
+                    Object.keys(myFriendsMap).forEach((friendUid) => {
                         connectToPeer(friendUid, 3500).catch(() => {});
                     });
                 });
 
                 peer.on('connection', (conn) => {
-                    setupConnectionHandlers(conn);
+                    setupPeerConnection(conn);
                 });
 
                 peer.on('disconnected', () => {
-                    peerReady = false;
                     updatePeerStatusBadge('재연결 중...', false);
-                    setTimeout(() => {
-                        if (peer && !peer.destroyed && peer.disconnected) {
-                            try { peer.reconnect(); } catch (e) {}
-                        }
-                    }, 3000);
+                    try {
+                        peer.reconnect();
+                    } catch (e) {}
                 });
 
                 peer.on('error', (err) => {
-                    const errMsg = String(err?.message || '');
-                    if (errMsg.includes('not allowed in Canvas')) {
-                        peerReady = false;
-                        if (peer && !peer.destroyed) {
-                            try { peer.destroy(); } catch (e) {}
+                    if (err && err.type === 'peer-unavailable') {
+                        const match = String(err.message || '').match(/kt-[a-z0-9]+/i);
+                        if (match && pendingConnectResolvers[match[0]]) {
+                            const { reject, timer } = pendingConnectResolvers[match[0]];
+                            clearTimeout(timer);
+                            delete pendingConnectResolvers[match[0]];
+                            reject(new Error('peer-unavailable'));
                         }
-                        peer = null;
-                        updatePeerStatusBadge('미리보기 모드 (배포 시 실시간)', false);
                         return;
                     }
-                    if (err && err.type === 'unavailable-id') {
-                        updatePeerStatusBadge('다른 탭에서 사용 중', false);
-                    } else if (err && err.type === 'peer-unavailable') {
-                        // 상대방이 오프라인인 경우: 대기 중인 연결 Promise 실패 처리
-                        Object.keys(pendingConnectResolvers).forEach(uid => {
-                            if (errMsg.includes(uid)) {
-                                const resolver = pendingConnectResolvers[uid];
-                                clearTimeout(resolver.timer);
-                                delete pendingConnectResolvers[uid];
-                                resolver.reject(new Error('peer-unavailable'));
-                            }
-                        });
-                    } else if (!peerReady) {
-                        updatePeerStatusBadge('연결 대기 중', false);
-                    }
-                });
-            } catch (e) {
-                peer = null;
-                peerReady = false;
-                const msg = String(e?.message || '');
-                if (msg.includes('not allowed in Canvas') || msg.includes('WebSocket')) {
-                    updatePeerStatusBadge('미리보기 모드 (배포 시 실시간)', false);
-                } else {
                     updatePeerStatusBadge('오프라인 모드', false);
-                }
+                });
+            } catch (err) {
+                updatePeerStatusBadge('오프라인 모드', false);
             }
         }
 
-        function connectToPeer(targetUid, timeoutMs = 4000) {
-            return new Promise((resolve, reject) => {
-                if (!targetUid || targetUid === myProfile.uid) {
-                    return reject(new Error('invalid-target'));
-                }
-                const existing = peerConnections[targetUid];
-                if (existing && existing.open) {
-                    return resolve(existing);
-                }
-                if (!peer || peer.destroyed || !peerReady) {
-                    return reject(new Error('peer-not-ready'));
-                }
+        function sendPacket(conn, packet) {
+            if (!conn || !conn.open) return false;
+            try {
+                conn.send(packet);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
 
-                try {
-                    const conn = peer.connect(targetUid, { reliable: true });
-                    setupConnectionHandlers(conn);
-
-                    const timer = setTimeout(() => {
-                        if (pendingConnectResolvers[targetUid]) {
-                            delete pendingConnectResolvers[targetUid];
-                            reject(new Error('timeout'));
-                        }
-                    }, timeoutMs);
-
-                    pendingConnectResolvers[targetUid] = { resolve, reject, timer };
-                } catch (err) {
-                    reject(err);
+        function broadcastMyProfile() {
+            Object.values(peerConnections).forEach((conn) => {
+                if (conn && conn.open) {
+                    sendPacket(conn, {
+                        type: 'profile',
+                        profile: { ...myProfile }
+                    });
                 }
             });
         }
 
-        function setupConnectionHandlers(conn) {
+        function connectToPeer(targetUid, timeoutMs = 3000) {
+            return new Promise((resolve, reject) => {
+                if (!peer || !peerReady || !targetUid || targetUid === myProfile.uid) {
+                    reject(new Error('not-ready'));
+                    return;
+                }
+
+                const existing = peerConnections[targetUid];
+                if (existing && existing.open) {
+                    resolve(existing);
+                    return;
+                }
+
+                if (pendingConnectResolvers[targetUid]) {
+                    clearTimeout(pendingConnectResolvers[targetUid].timer);
+                }
+
+                const conn = peer.connect(targetUid, { reliable: true });
+                const timer = setTimeout(() => {
+                    delete pendingConnectResolvers[targetUid];
+                    reject(new Error('timeout'));
+                }, timeoutMs);
+
+                pendingConnectResolvers[targetUid] = { resolve, reject, timer };
+                setupPeerConnection(conn);
+            });
+        }
+
+        function setupPeerConnection(conn) {
+            if (!conn || !conn.peer) return;
             const remoteUid = conn.peer;
 
             conn.on('open', () => {
                 peerConnections[remoteUid] = conn;
-
-                // 대기 중인 연결 Promise 해결
                 if (pendingConnectResolvers[remoteUid]) {
-                    const resolver = pendingConnectResolvers[remoteUid];
-                    clearTimeout(resolver.timer);
+                    const { resolve, timer } = pendingConnectResolvers[remoteUid];
+                    clearTimeout(timer);
                     delete pendingConnectResolvers[remoteUid];
-                    resolver.resolve(conn);
+                    resolve(conn);
                 }
 
-                // 내 최신 프로필 전송
+                // 내 프로필 동기화 전송
                 sendPacket(conn, {
                     type: 'profile',
                     profile: { ...myProfile }
                 });
 
-                // 대기 중이던 미전송 메시지 일괄 전송
-                if (unsentQueues[remoteUid] && unsentQueues[remoteUid].length > 0) {
-                    const queue = [...unsentQueues[remoteUid]];
+                // 대기 중이던 미전송 메시지 큐 플러시
+                if (Array.isArray(unsentQueues[remoteUid]) && unsentQueues[remoteUid].length > 0) {
+                    const queued = [...unsentQueues[remoteUid]];
                     unsentQueues[remoteUid] = [];
-                    queue.forEach(msg => {
-                        sendPacket(conn, { type: 'message', message: msg });
+                    queued.forEach((msgItem) => {
+                        sendPacket(conn, {
+                            type: 'message',
+                            message: msgItem,
+                            senderProfile: { ...myProfile }
+                        });
                     });
                 }
-
-                if (activeFriendId === remoteUid) {
-                    updateActiveChatHeader();
-                }
-                renderSidebar();
             });
 
-            conn.on('data', (packet) => {
-                handleIncomingPacket(remoteUid, packet);
+            conn.on('data', (data) => {
+                handleIncomingPacket(remoteUid, conn, data);
             });
 
             conn.on('close', () => {
                 if (peerConnections[remoteUid] === conn) {
                     delete peerConnections[remoteUid];
                 }
-                if (activeFriendId === remoteUid) {
-                    updateActiveChatHeader();
-                }
-                renderSidebar();
             });
 
             conn.on('error', () => {
@@ -1402,149 +1405,125 @@
             });
         }
 
-        function sendPacket(conn, payload) {
-            try {
-                if (conn && conn.open) {
-                    conn.send(payload);
-                    return true;
-                }
-            } catch (e) {
-                console.warn('패킷 전송 오류:', e);
-            }
-            return false;
-        }
+        function handleIncomingPacket(remoteUid, conn, data) {
+            if (!data || typeof data !== 'object') return;
 
-        function broadcastMyProfile() {
-            Object.values(peerConnections).forEach(conn => {
-                sendPacket(conn, {
-                    type: 'profile',
-                    profile: { ...myProfile }
-                });
-            });
-        }
-
-        function handleIncomingPacket(remoteUid, packet) {
-            if (!packet || typeof packet !== 'object') return;
-
-            if (packet.type === 'profile' && packet.profile) {
+            if (data.type === 'profile' && data.profile) {
                 usersMap[remoteUid] = {
                     uid: remoteUid,
-                    name: packet.profile.name || remoteUid,
-                    status: packet.profile.status || '',
-                    image: packet.profile.image || null
+                    name: data.profile.name || remoteUid,
+                    status: data.profile.status || '',
+                    image: data.profile.image || null
                 };
                 saveLocalState();
 
                 if (pendingProfileResolvers[remoteUid]) {
-                    const resolver = pendingProfileResolvers[remoteUid];
-                    clearTimeout(resolver.timer);
+                    const { resolve, timer } = pendingProfileResolvers[remoteUid];
+                    clearTimeout(timer);
                     delete pendingProfileResolvers[remoteUid];
-                    resolver.resolve(usersMap[remoteUid]);
+                    resolve(usersMap[remoteUid]);
                 }
 
+                renderSidebar();
                 if (activeFriendId === remoteUid) {
                     updateActiveChatHeader();
+                    renderMessages();
                 }
-                renderSidebar();
-            } else if (packet.type === 'friend-request') {
-                const senderProfile = packet.profile || usersMap[remoteUid] || {
-                    uid: remoteUid,
-                    name: remoteUid,
-                    status: '',
-                    image: null
-                };
-                usersMap[remoteUid] = { ...senderProfile, uid: remoteUid };
-                saveLocalState();
+            } else if (data.type === 'friend-request') {
+                const reqId = data.requestId || `${remoteUid}_req`;
+                if (data.profile) {
+                    usersMap[remoteUid] = {
+                        uid: remoteUid,
+                        name: data.profile.name || remoteUid,
+                        status: data.profile.status || '',
+                        image: data.profile.image || null
+                    };
+                    saveLocalState();
+                }
 
-                // 이미 친구가 아니고, 중복 팝업이 아닌 경우 "친구 추가하시겠습니까?" 모달 표시
-                const reqKey = `${remoteUid}_${packet.requestId || 'req'}`;
-                if (!myFriendsMap[remoteUid] && !handledRequestIds.has(reqKey)) {
-                    handledRequestIds.add(reqKey);
+                if (!myFriendsMap[remoteUid] && !handledRequestIds.has(reqId)) {
+                    handledRequestIds.add(reqId);
                     openConfirmAddFriendModal({
                         uid: remoteUid,
-                        profile: usersMap[remoteUid],
+                        profile: usersMap[remoteUid] || { uid: remoteUid, name: remoteUid, status: '', image: null },
                         isIncomingRequest: true,
                         isOffline: false
                     });
                 }
-            } else if (packet.type === 'message' && packet.message) {
-                const msg = packet.message;
-                const roomId = getRoomId(myProfile.uid, remoteUid);
-
-                // 중복 메시지 방지
-                if (allMessages.some(m => m.id === msg.id)) return;
-
-                if (!usersMap[remoteUid]) {
+            } else if (data.type === 'message' && data.message) {
+                if (data.senderProfile) {
+                    usersMap[remoteUid] = {
+                        uid: remoteUid,
+                        name: data.senderProfile.name || remoteUid,
+                        status: data.senderProfile.status || '',
+                        image: data.senderProfile.image || null
+                    };
+                } else if (!usersMap[remoteUid]) {
                     usersMap[remoteUid] = { uid: remoteUid, name: remoteUid, status: '', image: null };
                 }
 
-                const normalizedMsg = {
-                    id: msg.id || `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                    roomId,
-                    senderId: remoteUid,
-                    text: msg.text || '',
-                    isSticker: Boolean(msg.isSticker),
-                    image: msg.image || null,
-                    createdAt: msg.createdAt || Date.now()
-                };
+                const incoming = data.message;
+                const roomId = getRoomId(myProfile.uid, remoteUid);
 
-                allMessages.push(normalizedMsg);
-                allMessages.sort((a, b) => a.createdAt - b.createdAt);
-                saveLocalMessages();
+                // 중복 수신 방지
+                if (!allMessages.some((m) => m.id === incoming.id)) {
+                    const savedMsg = {
+                        id: incoming.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                        roomId,
+                        senderId: remoteUid,
+                        text: incoming.text || '',
+                        isSticker: Boolean(incoming.isSticker),
+                        image: incoming.image || null,
+                        createdAt: incoming.createdAt || Date.now()
+                    };
+                    allMessages.push(savedMsg);
 
-                const previewText = normalizedMsg.image
-                    ? '사진을 보냈습니다.'
-                    : (normalizedMsg.isSticker ? `스티커 ${normalizedMsg.text}` : normalizedMsg.text);
+                    const previewText = savedMsg.image
+                        ? '사진을 보냈습니다.'
+                        : (savedMsg.isSticker ? '(이모티콘)' : savedMsg.text);
 
-                roomsMap[roomId] = {
-                    roomId,
-                    participants: [myProfile.uid, remoteUid],
-                    lastMessage: previewText,
-                    lastSenderId: remoteUid,
-                    updatedAt: normalizedMsg.createdAt
-                };
+                    roomsMap[roomId] = {
+                        roomId,
+                        participants: [myProfile.uid, remoteUid],
+                        lastMessage: previewText,
+                        lastSenderId: remoteUid,
+                        updatedAt: savedMsg.createdAt
+                    };
 
-                if (activeFriendId === remoteUid) {
-                    markRoomAsRead(remoteUid);
-                    renderMessages();
-                } else {
-                    if (!muted) {
+                    if (activeFriendId === remoteUid && myFriendsMap[remoteUid]) {
+                        myFriendsMap[remoteUid].lastReadAt = Date.now();
+                    } else if (!muted) {
                         const senderName = usersMap[remoteUid]?.name || remoteUid;
                         showToast(`${senderName}: ${previewText}`);
                     }
+
+                    saveLocalState();
+                    saveLocalMessages();
                 }
 
-                saveLocalState();
                 renderSidebar();
+                if (activeFriendId === remoteUid) {
+                    renderMessages();
+                }
             }
         }
 
-        function isPeerOnline(uid) {
-            return Boolean(peerConnections[uid] && peerConnections[uid].open);
-        }
-
         // ==========================================
-        // 6. 탭 전환 & 사이드바 렌더링
+        // 6. 탭 전환, 검색 및 사이드바 렌더링
         // ==========================================
         function switchTab(tab) {
             currentTab = tab;
+            const titles = { friends: '친구', chats: '채팅', more: '더보기' };
+            document.getElementById('sidebar-title').textContent = titles[tab] || '친구';
 
-            const titleMap = { friends: '친구', chats: '채팅', more: '더보기' };
-            document.getElementById('sidebar-title').textContent = titleMap[tab] || '친구';
-
-            // PC 레일 아이콘 활성 상태
-            ['friends', 'chats', 'more'].forEach(t => {
+            ['friends', 'chats', 'more'].forEach((t) => {
                 const pcBtn = document.getElementById(`nav-pc-${t}`);
-                const mobBtn = document.getElementById(`nav-mob-${t}`);
                 if (pcBtn) {
-                    pcBtn.className = t === tab
-                        ? 'p-2 text-[#191919] transition relative'
-                        : 'p-2 text-[#999999] hover:text-[#191919] transition relative';
+                    pcBtn.className = `p-2 transition relative ${tab === t ? 'text-[#191919]' : 'text-[#999999] hover:text-[#191919]'}`;
                 }
+                const mobBtn = document.getElementById(`nav-mob-${t}`);
                 if (mobBtn) {
-                    mobBtn.className = t === tab
-                        ? 'flex flex-col items-center justify-center flex-1 py-2 text-[#191919] active:bg-black/5 transition relative'
-                        : 'flex flex-col items-center justify-center flex-1 py-2 text-gray-400 active:bg-black/5 transition relative';
+                    mobBtn.className = `flex flex-col items-center justify-center flex-1 py-2 relative active:bg-black/5 transition ${tab === t ? 'text-[#191919]' : 'text-gray-400'}`;
                 }
             });
 
@@ -1554,51 +1533,21 @@
         function toggleSidebarSearch() {
             const bar = document.getElementById('sidebar-search-bar');
             const input = document.getElementById('sidebar-search-input');
-            const willOpen = bar.classList.contains('hidden');
-            bar.classList.toggle('hidden');
-            if (willOpen) {
+            if (bar.classList.contains('hidden')) {
+                bar.classList.remove('hidden');
                 input.focus();
             } else {
+                bar.classList.add('hidden');
                 input.value = '';
                 renderSidebar();
             }
         }
 
         function clearSidebarSearch() {
-            document.getElementById('sidebar-search-input').value = '';
+            const input = document.getElementById('sidebar-search-input');
+            input.value = '';
             document.getElementById('sidebar-search-bar').classList.add('hidden');
             renderSidebar();
-        }
-
-        function getUnreadCountForPeer(peerUid) {
-            const roomId = getRoomId(myProfile.uid, peerUid);
-            const friendEntry = myFriendsMap[peerUid];
-            const lastReadAt = friendEntry?.lastReadAt || 0;
-            return allMessages.filter(m => m.roomId === roomId && m.senderId !== myProfile.uid && m.createdAt > lastReadAt).length;
-        }
-
-        function updateUnreadBadges() {
-            const peerUids = new Set([...Object.keys(myFriendsMap)]);
-            Object.values(roomsMap).forEach(r => {
-                const other = (r.participants || []).find(p => p !== myProfile.uid);
-                if (other) peerUids.add(other);
-            });
-
-            let totalUnread = 0;
-            peerUids.forEach(uid => {
-                totalUnread += getUnreadCountForPeer(uid);
-            });
-
-            ['badge-pc-chats', 'badge-mob-chats'].forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                if (totalUnread > 0) {
-                    el.textContent = totalUnread > 99 ? '99+' : totalUnread;
-                    el.classList.remove('hidden');
-                } else {
-                    el.classList.add('hidden');
-                }
-            });
         }
 
         function toggleFavSection() {
@@ -1611,31 +1560,59 @@
             renderSidebar();
         }
 
+        function getUnreadCountForPeer(peerUid) {
+            if (activeFriendId === peerUid) return 0;
+            const roomId = getRoomId(myProfile.uid, peerUid);
+            const lastRead = myFriendsMap[peerUid]?.lastReadAt || 0;
+            return allMessages.filter(
+                (m) => m.roomId === roomId && m.senderId === peerUid && (m.createdAt || 0) > lastRead
+            ).length;
+        }
+
+        function updateUnreadBadges() {
+            const peerIds = new Set([
+                ...Object.keys(myFriendsMap),
+                ...Object.values(roomsMap)
+                    .flatMap((r) => r.participants || [])
+                    .filter((uid) => uid && uid !== myProfile.uid)
+            ]);
+
+            let totalUnread = 0;
+            peerIds.forEach((uid) => {
+                totalUnread += getUnreadCountForPeer(uid);
+            });
+
+            ['badge-pc-chats', 'badge-mob-chats'].forEach((id) => {
+                const badge = document.getElementById(id);
+                if (!badge) return;
+                if (totalUnread > 0) {
+                    badge.textContent = totalUnread > 99 ? '99+' : String(totalUnread);
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            });
+        }
+
         function renderFriendRow(friendUid) {
             const user = usersMap[friendUid] || { uid: friendUid, name: friendUid, status: '', image: null };
-            const friendInfo = myFriendsMap[friendUid] || {};
-            const online = isPeerOnline(friendUid);
+            const isFav = Boolean(myFriendsMap[friendUid]?.favorite);
             const isActive = activeFriendId === friendUid;
 
             return `
                 <div onclick="openChatRoom('${escapeHtml(friendUid)}')"
-                     class="group flex items-center justify-between px-2 py-2 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F7F8] active:bg-[#EFEFF1]'}">
+                    class="group flex items-center justify-between px-2 py-2 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F8F9] active:bg-[#F2F3F5]'}">
                     <div class="flex items-center space-x-3 min-w-0">
-                        <div class="relative shrink-0">
-                            ${renderAvatarHtml(user.image, 'w-10 h-10', 'squircle')}
-                            ${online ? '<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full" title="온라인"></span>' : ''}
-                        </div>
+                        ${renderAvatarHtml(user.image, 'w-11 h-11', 'squircle')}
                         <div class="min-w-0">
-                            <p class="text-[13.5px] font-semibold text-[#191919] truncate">${escapeHtml(user.name)}</p>
-                            ${user.status ? `<p class="text-[11.5px] text-gray-500 truncate">${escapeHtml(user.status)}</p>` : `<p class="text-[11px] text-gray-400 truncate">${escapeHtml(friendUid)}</p>`}
+                            <div class="text-[13.5px] font-semibold text-[#191919] truncate">${escapeHtml(user.name)}</div>
+                            ${user.status ? `<div class="text-[11.5px] text-gray-400 truncate mt-0.5">${escapeHtml(user.status)}</div>` : ''}
                         </div>
                     </div>
                     <button type="button" onclick="event.stopPropagation(); toggleFavorite('${escapeHtml(friendUid)}')"
-                        class="p-1.5 rounded-full transition ${friendInfo.favorite ? 'text-[#FFC800]' : 'text-gray-300 opacity-0 group-hover:opacity-100 hover:text-gray-500'}"
-                        title="즐겨찾기">
-                        <svg class="w-4 h-4" fill="${friendInfo.favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
-                        </svg>
+                        class="opacity-0 group-hover:opacity-100 p-1.5 text-sm transition ${isFav ? 'text-[#F5C000] opacity-100' : 'text-gray-300 hover:text-gray-500'}"
+                        title="${isFav ? '즐겨찾기 해제' : '즐겨찾기 추가'}">
+                        ${isFav ? '★' : '☆'}
                     </button>
                 </div>
             `;
@@ -1644,69 +1621,65 @@
         function renderSidebar() {
             const container = document.getElementById('sidebar-content');
             if (!container) return;
+            const keyword = (document.getElementById('sidebar-search-input')?.value || '').trim().toLowerCase();
 
-            const query = (document.getElementById('sidebar-search-input')?.value || '').trim().toLowerCase();
+            updateUnreadBadges();
 
             if (currentTab === 'friends') {
-                const allFriendIds = Object.keys(myFriendsMap).sort((a, b) => {
-                    const nameA = (usersMap[a]?.name || a).toLowerCase();
-                    const nameB = (usersMap[b]?.name || b).toLowerCase();
-                    return nameA.localeCompare(nameB, 'ko');
+                const friendUids = Object.keys(myFriendsMap).filter((uid) => {
+                    if (!keyword) return true;
+                    const u = usersMap[uid] || { name: uid, status: '' };
+                    return (
+                        (u.name || '').toLowerCase().includes(keyword) ||
+                        uid.toLowerCase().includes(keyword) ||
+                        (u.status || '').toLowerCase().includes(keyword)
+                    );
                 });
 
-                const filteredIds = allFriendIds.filter(uid => {
-                    if (!query) return true;
-                    const name = (usersMap[uid]?.name || uid).toLowerCase();
-                    return name.includes(query) || uid.toLowerCase().includes(query);
-                });
-
-                const favIds = filteredIds.filter(uid => myFriendsMap[uid]?.favorite);
+                const favUids = friendUids.filter((uid) => myFriendsMap[uid]?.favorite);
 
                 let html = `
-                    <!-- 내 프로필 카드 (원본 카톡 UI) -->
-                    <div onclick="openMyProfileModal()" class="flex items-center space-x-3.5 py-2.5 px-1 rounded-2xl hover:bg-[#F7F8F9] cursor-pointer transition">
-                        ${renderAvatarHtml(myProfile.image, 'w-14 h-14', 'squircle-lg')}
-                        <div class="flex-1 min-w-0">
-                            <div class="font-bold text-[#191919] text-[15px] truncate">${escapeHtml(myProfile.name)}</div>
-                            <div class="text-xs text-gray-400 truncate mt-0.5">${escapeHtml(myProfile.status || '상태메시지를 입력해보세요')}</div>
+                    <!-- 내 프로필 카드 -->
+                    <div onclick="openMyProfileModal()" class="flex items-center justify-between py-2.5 px-1.5 rounded-2xl hover:bg-[#F7F8F9] active:bg-[#F2F3F5] cursor-pointer transition mb-2">
+                        <div class="flex items-center space-x-3.5 min-w-0">
+                            ${renderAvatarHtml(myProfile.image, 'w-[54px] h-[54px]', 'squircle-lg')}
+                            <div class="min-w-0">
+                                <div class="text-[15px] font-bold text-[#191919] truncate">${escapeHtml(myProfile.name)}</div>
+                                <div class="text-xs text-gray-400 truncate mt-0.5">${escapeHtml(myProfile.status || '')}</div>
+                            </div>
                         </div>
-                        <div class="flex items-center space-x-1 text-[11px] text-gray-400 border border-gray-200 rounded-full px-2.5 py-1 shrink-0">
-                            <span>편집</span>
-                            <span>›</span>
-                        </div>
+                        <span class="text-[11px] text-gray-400 border border-gray-200 rounded-full px-2.5 py-1 shrink-0">편집 ›</span>
                     </div>
 
-                    <!-- 내 친구 코드 복사 카드 -->
-                    <div class="mb-2.5 px-3 py-2 bg-[#F8F9FA] rounded-xl border border-gray-100 flex items-center justify-between gap-2">
+                    <!-- 내 친구 코드 공유 바 -->
+                    <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-xl px-3 py-2 mb-3 flex items-center justify-between">
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold text-gray-400">내 친구 코드 (${escapeHtml(peerStatusText)})</div>
-                            <div class="text-[12px] font-mono font-semibold text-gray-700 truncate select-all mt-0.5">${escapeHtml(myProfile.uid || '연결 중...')}</div>
+                            <div class="text-[10px] text-gray-400">내 친구 코드 (${escapeHtml(peerStatusText)})</div>
+                            <div class="text-xs font-bold text-[#191919] tracking-wide truncate">${escapeHtml(myProfile.uid)}</div>
                         </div>
-                        <button type="button" onclick="copyMyCode()" class="px-2.5 py-1.5 bg-white hover:bg-gray-100 border border-gray-200 text-[#191919] font-semibold text-[11px] rounded-lg shrink-0 transition">
+                        <button type="button" onclick="copyMyCode()" class="px-2.5 py-1 bg-white border border-gray-200 hover:bg-gray-100 text-[11px] font-semibold text-[#191919] rounded-lg shrink-0 transition">
                             복사
                         </button>
                     </div>
                 `;
 
-                // 즐겨찾기 섹션
-                if (favIds.length > 0) {
+                if (favUids.length > 0) {
                     html += `
-                        <div class="border-t border-gray-100 pt-2.5 mt-1">
-                            <button type="button" onclick="toggleFavSection()" class="w-full flex items-center justify-between text-[11px] text-gray-400 px-1 pb-1.5 hover:text-gray-600">
-                                <span>즐겨찾기 ${favIds.length}</span>
+                        <div class="border-t border-gray-100 pt-2.5 mb-2">
+                            <button type="button" onclick="toggleFavSection()" class="w-full flex items-center justify-between px-1.5 py-1 text-[11px] font-medium text-gray-400 hover:text-gray-600">
+                                <span>즐겨찾기 ${favUids.length}</span>
                                 <span>${favCollapsed ? '⌄' : '⌃'}</span>
                             </button>
-                            ${favCollapsed ? '' : `<div class="space-y-0.5">${favIds.map(renderFriendRow).join('')}</div>`}
+                            ${favCollapsed ? '' : `<div class="mt-1 space-y-0.5">${favUids.map(renderFriendRow).join('')}</div>`}
                         </div>
                     `;
                 }
 
-                // 전체 친구 섹션
                 html += `
-                    <div class="border-t border-gray-100 pt-2.5 mt-2">
-                        <div class="flex items-center justify-between px-1 pb-1.5">
-                            <button type="button" onclick="toggleFriendsSection()" class="flex items-center space-x-1 text-[11px] text-gray-400 hover:text-gray-600">
-                                <span>친구 ${allFriendIds.length}</span>
+                    <div class="border-t border-gray-100 pt-2.5">
+                        <div class="flex items-center justify-between px-1.5 py-1">
+                            <button type="button" onclick="toggleFriendsSection()" class="flex items-center space-x-1 text-[11px] font-medium text-gray-400 hover:text-gray-600">
+                                <span>친구 ${friendUids.length}</span>
                                 <span>${friendsCollapsed ? '⌄' : '⌃'}</span>
                             </button>
                             <button type="button" onclick="openAddFriendModal()" class="text-[11px] font-semibold text-gray-500 hover:text-[#191919]">+ 친구 추가</button>
@@ -1714,13 +1687,13 @@
                 `;
 
                 if (!friendsCollapsed) {
-                    if (filteredIds.length === 0) {
+                    if (friendUids.length === 0) {
                         html += `
-                            <div class="py-10 px-4 text-center">
+                            <div class="py-14 px-4 text-center">
                                 <p class="text-xs text-gray-400 leading-relaxed mb-4">
-                                    ${query ? '검색 결과가 없습니다.' : '추가된 친구가 없습니다.<br>친구 코드를 입력해 실제 친구를 추가해 보세요!'}
+                                    ${keyword ? '검색된 친구가 없습니다.' : '추가된 친구가 없습니다.<br>친구 코드를 입력해 실제 친구를 추가해 보세요!'}
                                 </p>
-                                ${query ? '' : `
+                                ${keyword ? '' : `
                                     <button type="button" onclick="openAddFriendModal()" class="px-4 py-2 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-xs font-bold rounded-xl transition">
                                         + 친구 추가하기
                                     </button>
@@ -1728,7 +1701,7 @@
                             </div>
                         `;
                     } else {
-                        html += `<div class="space-y-0.5 mt-0.5">${filteredIds.map(renderFriendRow).join('')}</div>`;
+                        html += `<div class="mt-1 space-y-0.5">${friendUids.map(renderFriendRow).join('')}</div>`;
                     }
                 }
 
@@ -1736,234 +1709,223 @@
                 container.innerHTML = html;
             } else if (currentTab === 'chats') {
                 const roomList = Object.values(roomsMap)
-                    .filter(r => r && r.participants && r.participants.length >= 2)
+                    .filter((room) => Array.isArray(room.participants) && room.participants.includes(myProfile.uid))
                     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-                const filteredRooms = roomList.filter(r => {
-                    const peerUid = r.participants.find(p => p !== myProfile.uid);
+                const filteredRooms = roomList.filter((room) => {
+                    const peerUid = room.participants.find((uid) => uid !== myProfile.uid);
                     if (!peerUid) return false;
-                    if (!query) return true;
-                    const name = (usersMap[peerUid]?.name || peerUid).toLowerCase();
-                    const lastMsg = (r.lastMessage || '').toLowerCase();
-                    return name.includes(query) || lastMsg.includes(query) || peerUid.toLowerCase().includes(query);
+                    if (!keyword) return true;
+                    const user = usersMap[peerUid] || { name: peerUid };
+                    return (
+                        (user.name || '').toLowerCase().includes(keyword) ||
+                        (room.lastMessage || '').toLowerCase().includes(keyword)
+                    );
                 });
 
                 if (filteredRooms.length === 0) {
                     container.innerHTML = `
-                        <div class="py-16 px-4 text-center">
+                        <div class="py-20 px-4 text-center">
                             <p class="text-xs text-gray-400 leading-relaxed mb-4">
-                                ${query ? '일치하는 채팅방이 없습니다.' : '아직 진행 중인 대화가 없습니다.<br>친구 목록에서 친구를 눌러 대화를 시작해 보세요!'}
+                                ${keyword ? '일치하는 채팅방이 없습니다.' : '진행 중인 대화가 없습니다.<br>친구를 추가하고 대화를 시작해 보세요!'}
                             </p>
-                            ${query ? '' : `
-                                <button type="button" onclick="switchTab('friends')" class="px-4 py-2 bg-[#F4F4F5] hover:bg-gray-200 text-[#191919] text-xs font-semibold rounded-xl transition">
-                                    친구 목록으로 이동
+                            ${keyword ? '' : `
+                                <button type="button" onclick="openAddFriendModal()" class="px-4 py-2 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-xs font-bold rounded-xl transition">
+                                    + 친구 추가하기
                                 </button>
                             `}
                         </div>
                     `;
-                } else {
-                    container.innerHTML = `<div class="space-y-1">${filteredRooms.map(r => {
-                        const peerUid = r.participants.find(p => p !== myProfile.uid);
-                        const user = usersMap[peerUid] || { uid: peerUid, name: peerUid, image: null };
-                        const unread = getUnreadCountForPeer(peerUid);
-                        const isActive = activeFriendId === peerUid;
-                        const online = isPeerOnline(peerUid);
-                        return `
-                            <div onclick="openChatRoom('${escapeHtml(peerUid)}')"
-                                 class="flex items-center justify-between px-2.5 py-2.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F7F8] active:bg-[#EFEFF1]'}">
-                                <div class="flex items-center space-x-3 min-w-0 flex-1">
-                                    <div class="relative shrink-0">
-                                        ${renderAvatarHtml(user.image, 'w-11 h-11', 'squircle')}
-                                        ${online ? '<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full"></span>' : ''}
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex items-center justify-between mb-0.5">
-                                            <p class="text-[13.5px] font-bold text-[#191919] truncate pr-2">${escapeHtml(user.name)}</p>
-                                            <span class="text-[10.5px] text-gray-400 shrink-0">${r.updatedAt ? formatTime(r.updatedAt) : ''}</span>
-                                        </div>
-                                        <div class="flex items-center justify-between gap-2">
-                                            <p class="text-[12px] text-gray-500 truncate">${escapeHtml(r.lastMessage || '')}</p>
-                                            ${unread > 0 ? `<span class="bg-[#FF5442] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 leading-none">${unread > 99 ? '99+' : unread}</span>` : ''}
-                                        </div>
-                                    </div>
+                    return;
+                }
+
+                container.innerHTML = `<div class="space-y-1">${filteredRooms.map((room) => {
+                    const peerUid = room.participants.find((uid) => uid !== myProfile.uid);
+                    const user = usersMap[peerUid] || { uid: peerUid, name: peerUid, image: null };
+                    const unread = getUnreadCountForPeer(peerUid);
+                    const isActive = activeFriendId === peerUid;
+                    const timeStr = room.updatedAt ? formatTime(room.updatedAt) : '';
+
+                    return `
+                        <div onclick="openChatRoom('${escapeHtml(peerUid)}')"
+                            class="flex items-center space-x-3 px-2.5 py-2.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-[#F2F3F5]' : 'hover:bg-[#F7F8F9] active:bg-[#F2F3F5]'}">
+                            ${renderAvatarHtml(user.image, 'w-12 h-12', 'squircle')}
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[13.5px] font-bold text-[#191919] truncate">${escapeHtml(user.name)}</span>
+                                    <span class="text-[10.5px] text-gray-400 shrink-0">${timeStr}</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 mt-0.5">
+                                    <span class="text-xs text-gray-500 truncate">${escapeHtml(room.lastMessage || '')}</span>
+                                    ${unread > 0 ? `<span class="bg-[#FF5442] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full shrink-0">${unread}</span>` : ''}
                                 </div>
                             </div>
-                        `;
-                    }).join('')}</div>`;
-                }
+                        </div>
+                    `;
+                }).join('')}</div>`;
             } else if (currentTab === 'more') {
                 container.innerHTML = `
-                    <!-- 내 계정 정보 카드 -->
-                    <div class="bg-[#F8F9FA] rounded-2xl p-4 mb-3 border border-gray-100">
-                        <div class="flex items-center space-x-3.5 mb-3">
-                            ${renderAvatarHtml(myProfile.image, 'w-14 h-14', 'squircle-lg')}
-                            <div class="min-w-0 flex-1">
-                                <p class="text-[15px] font-bold text-[#191919] truncate">${escapeHtml(myProfile.name)}</p>
-                                <p class="text-xs text-gray-500 truncate">${escapeHtml(myProfile.status || '상태메시지 없음')}</p>
+                    <div class="space-y-3 pt-1">
+                        <!-- 내 계정 요약 -->
+                        <div onclick="openMyProfileModal()" class="bg-[#F8F9FA] border border-gray-200/70 rounded-2xl p-4 flex items-center justify-between cursor-pointer hover:bg-gray-100/70 transition">
+                            <div class="flex items-center space-x-3.5 min-w-0">
+                                ${renderAvatarHtml(myProfile.image, 'w-14 h-14', 'squircle-lg')}
+                                <div class="min-w-0">
+                                    <div class="text-[15px] font-bold text-[#191919] truncate">${escapeHtml(myProfile.name)}</div>
+                                    <div class="text-xs text-gray-400 truncate mt-0.5">${escapeHtml(myProfile.status || '상태메시지 없음')}</div>
+                                </div>
                             </div>
-                            <button type="button" onclick="openMyProfileModal()" class="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-semibold text-gray-700 transition">편집</button>
+                            <span class="text-xs text-gray-400">편집 ›</span>
                         </div>
-                        <div class="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-gray-200/70">
-                            <div class="min-w-0">
-                                <p class="text-[10.5px] text-gray-400">내 친구 코드 (${escapeHtml(peerStatusText)})</p>
-                                <p class="text-xs font-bold text-[#191919] select-all">${escapeHtml(myProfile.uid)}</p>
+
+                        <!-- 내 친구 코드 -->
+                        <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-2xl p-4">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-xs font-semibold text-gray-500">내 친구 코드</span>
+                                <span class="text-[11px] font-medium ${peerReady ? 'text-green-600' : 'text-gray-400'}">${escapeHtml(peerStatusText)}</span>
                             </div>
-                            <button type="button" onclick="copyMyCode()" class="px-2.5 py-1 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-[11px] font-bold rounded-lg transition">복사</button>
+                            <div class="flex items-center justify-between gap-2">
+                                <code class="text-sm font-bold text-[#191919] select-all">${escapeHtml(myProfile.uid)}</code>
+                                <button type="button" onclick="copyMyCode()" class="px-3 py-1.5 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-xs font-bold rounded-xl transition">
+                                    코드 복사
+                                </button>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- 기기 감지 및 화면 UI 모드 전환 -->
-                    <div class="bg-[#F8F9FA] rounded-2xl p-3.5 mb-3 border border-gray-100">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11.5px] font-bold text-[#191919]">화면 UI 모드</span>
-                            <span class="text-[10.5px] font-medium text-gray-500 bg-white px-2 py-0.5 rounded-full border border-gray-200/70">감지: ${escapeHtml(detectedDevice.name)}</span>
+                        <!-- 화면 UI 모드 전환 (자동 감지 / 휴대폰 / PC) -->
+                        <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-2xl p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-bold text-[#191919]">화면 UI 모드</span>
+                                <span class="text-[11px] text-gray-400">감지된 기기: ${escapeHtml(detectedDevice.name)}</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" onclick="setUiModePreference('auto')"
+                                    class="py-2 rounded-xl text-xs font-bold transition ${uiModePref === 'auto' ? 'bg-[#FEE500] text-[#3A1D1D]' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">
+                                    자동 감지
+                                </button>
+                                <button type="button" onclick="setUiModePreference('mobile')"
+                                    class="py-2 rounded-xl text-xs font-bold transition ${uiModePref === 'mobile' ? 'bg-[#FEE500] text-[#3A1D1D]' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">
+                                    📱 휴대폰
+                                </button>
+                                <button type="button" onclick="setUiModePreference('pc')"
+                                    class="py-2 rounded-xl text-xs font-bold transition ${uiModePref === 'pc' ? 'bg-[#FEE500] text-[#3A1D1D]' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">
+                                    💻 PC
+                                </button>
+                            </div>
                         </div>
-                        <div class="grid grid-cols-3 gap-1.5 text-[11.5px]">
-                            <button type="button" onclick="setUiMode('auto')" class="py-2 rounded-xl font-semibold transition ${uiModePref === 'auto' ? 'bg-[#FEE500] text-[#3A1D1D] shadow-xs' : 'bg-white text-gray-600 border border-gray-200/70 hover:bg-gray-50'}">
-                                자동 감지
-                            </button>
-                            <button type="button" onclick="setUiMode('mobile')" class="py-2 rounded-xl font-semibold transition ${uiModePref === 'mobile' ? 'bg-[#FEE500] text-[#3A1D1D] shadow-xs' : 'bg-white text-gray-600 border border-gray-200/70 hover:bg-gray-50'}">
-                                📱 휴대폰
-                            </button>
-                            <button type="button" onclick="setUiMode('pc')" class="py-2 rounded-xl font-semibold transition ${uiModePref === 'pc' ? 'bg-[#FEE500] text-[#3A1D1D] shadow-xs' : 'bg-white text-gray-600 border border-gray-200/70 hover:bg-gray-50'}">
-                                💻 PC
-                            </button>
-                        </div>
-                    </div>
 
-                    <!-- 기능 그리드 -->
-                    <div class="grid grid-cols-2 gap-2.5 text-xs">
-                        <button type="button" onclick="openAddFriendModal()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 rounded-xl flex flex-col items-center space-y-1.5 transition">
-                            <span class="text-xl">👤</span>
-                            <span class="font-semibold text-gray-700">친구 코드 추가</span>
-                        </button>
-                        <button type="button" onclick="toggleMute()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 rounded-xl flex flex-col items-center space-y-1.5 transition">
-                            <span class="text-xl">${muted ? '🔕' : '🔔'}</span>
-                            <span class="font-semibold text-gray-700">${muted ? '알림 켜기' : '알림 끄기'}</span>
-                        </button>
+                        <!-- 빠른 메뉴 -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button type="button" onclick="openAddFriendModal()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 border border-gray-200/70 rounded-2xl text-left transition">
+                                <div class="text-base mb-1">👤+</div>
+                                <div class="text-xs font-bold text-[#191919]">친구 코드 추가</div>
+                            </button>
+                            <button type="button" onclick="toggleMute()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 border border-gray-200/70 rounded-2xl text-left transition">
+                                <div class="text-base mb-1">${muted ? '🔕' : '🔔'}</div>
+                                <div class="text-xs font-bold text-[#191919]">${muted ? '알림 켜기' : '알림 끄기'}</div>
+                            </button>
+                        </div>
                     </div>
                 `;
             }
-
-            updateUnreadBadges();
         }
 
         // ==========================================
-        // 7. 채팅방 열기 / 닫기 / 메시지 렌더링
+        // 7. 채팅방 열기 / 닫기 / 헤더 / 메시지 렌더링
         // ==========================================
-        function markRoomAsRead(peerUid) {
-            if (!myFriendsMap[peerUid]) {
-                // 친구가 아닌 상대가 먼저 말을 건 경우 채팅 기록 읽음만 기록
-                return;
+        function openChatRoom(friendUid) {
+            if (!friendUid) return;
+            activeFriendId = friendUid;
+
+            if (myFriendsMap[friendUid]) {
+                myFriendsMap[friendUid].lastReadAt = Date.now();
+                saveLocalState();
             }
-            myFriendsMap[peerUid].lastReadAt = Date.now();
-            saveLocalState();
-            updateUnreadBadges();
-        }
 
-        function updateActiveChatHeader() {
-            if (!activeFriendId) return;
-            const user = usersMap[activeFriendId] || { uid: activeFriendId, name: activeFriendId, status: '', image: null };
-            const online = isPeerOnline(activeFriendId);
-            const isFav = Boolean(myFriendsMap[activeFriendId]?.favorite);
-
-            document.getElementById('chat-header-avatar').innerHTML = renderAvatarHtml(user.image, 'w-9 h-9', 'squircle-sm');
-            document.getElementById('chat-header-name').textContent = user.name;
-            document.getElementById('chat-header-status').innerHTML = online
-                ? `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span>실시간 연결됨 · ${escapeHtml(activeFriendId)}</span>`
-                : `<span class="inline-block w-2 h-2 rounded-full bg-gray-400"></span><span>오프라인 · ${escapeHtml(activeFriendId)}</span>`;
-
-            const favBtn = document.getElementById('chat-fav-btn');
-            if (favBtn) {
-                favBtn.className = isFav
-                    ? 'p-2 text-[#FFC800] hover:bg-black/5 rounded-full transition'
-                    : 'p-2 text-[#333D47] hover:bg-black/5 rounded-full transition';
-                const svg = favBtn.querySelector('svg');
-                if (svg) svg.setAttribute('fill', isFav ? 'currentColor' : 'none');
-            }
-        }
-
-        function openChatRoom(peerUid) {
-            if (!peerUid) return;
-            activeFriendId = peerUid;
-            markRoomAsRead(peerUid);
-
-            document.getElementById('chat-empty-state').classList.add('hidden');
-            document.getElementById('chat-active-view').classList.remove('hidden');
+            // 상대방이 온라인이면 연결 시도
+            connectToPeer(friendUid, 3000).catch(() => {});
 
             applyLayoutMode();
 
-            const chatPanel = document.getElementById('chat-panel');
-            if (isMobileLayout()) {
-                chatPanel.classList.remove('mobile-slide-in');
-                void chatPanel.offsetWidth;
-                chatPanel.classList.add('mobile-slide-in');
+            const activeView = document.getElementById('chat-active-view');
+            if (isMobileLayout() && activeView) {
+                activeView.classList.remove('mobile-slide-in');
+                void activeView.offsetWidth;
+                activeView.classList.add('mobile-slide-in');
             }
 
             updateActiveChatHeader();
-
-            // 상대방과 연결 시도
-            if (!isPeerOnline(peerUid)) {
-                connectToPeer(peerUid, 3500).catch(() => {});
-            }
-
-            document.getElementById('emoji-picker').classList.add('hidden');
-            closeMobileAttachDrawer();
-            document.getElementById('chat-search-bar').classList.add('hidden');
-            document.getElementById('chat-search-input').value = '';
-
             renderMessages();
             renderSidebar();
 
-            const activeInput = isMobileLayout()
-                ? document.getElementById('mobile-message-input')
-                : document.getElementById('message-input');
-            if (activeInput && window.innerWidth >= 768) {
-                activeInput.focus();
-            }
-            updateSendButtonState();
-            updateMobileSendButtonState();
+            setTimeout(() => {
+                const input = isMobileLayout()
+                    ? document.getElementById('mobile-message-input')
+                    : document.getElementById('message-input');
+                if (input && !detectedDevice.isMobile) {
+                    input.focus();
+                }
+            }, 60);
         }
 
         function closeChatRoom() {
             activeFriendId = null;
             closeMobileAttachDrawer();
             document.getElementById('emoji-picker').classList.add('hidden');
+            document.getElementById('chat-search-bar').classList.add('hidden');
+            document.getElementById('chat-search-input').value = '';
             applyLayoutMode();
             renderSidebar();
+        }
+
+        function updateActiveChatHeader() {
+            if (!activeFriendId) return;
+            const user = usersMap[activeFriendId] || { uid: activeFriendId, name: activeFriendId, status: '', image: null };
+            const isFav = Boolean(myFriendsMap[activeFriendId]?.favorite);
+
+            document.getElementById('chat-header-avatar').innerHTML = renderAvatarHtml(user.image, 'w-9 h-9', 'squircle-sm');
+            document.getElementById('chat-header-name').textContent = user.name;
+
+            const favBtn = document.getElementById('chat-fav-btn');
+            if (favBtn) {
+                favBtn.innerHTML = isFav
+                    ? `<svg class="w-[18px] h-[18px] text-[#FEE500]" fill="currentColor" stroke="#3A1D1D" stroke-width="1.2" viewBox="0 0 24 24"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>`
+                    : `<svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>`;
+            }
         }
 
         function toggleChatSearch() {
             const bar = document.getElementById('chat-search-bar');
             const input = document.getElementById('chat-search-input');
-            const willOpen = bar.classList.contains('hidden');
-            bar.classList.toggle('hidden');
-            if (willOpen) {
+            if (bar.classList.contains('hidden')) {
+                bar.classList.remove('hidden');
                 input.focus();
             } else {
+                bar.classList.add('hidden');
                 input.value = '';
                 renderMessages();
             }
         }
 
         function renderMessages() {
+            if (!activeFriendId) return;
             const container = document.getElementById('messages-container');
-            if (!container || !activeFriendId) return;
+            if (!container) return;
 
             const roomId = getRoomId(myProfile.uid, activeFriendId);
-            const searchQuery = (document.getElementById('chat-search-input')?.value || '').trim().toLowerCase();
-            const peerUser = usersMap[activeFriendId] || { uid: activeFriendId, name: activeFriendId, image: null };
+            const searchKeyword = (document.getElementById('chat-search-input')?.value || '').trim().toLowerCase();
+            const friendUser = usersMap[activeFriendId] || { uid: activeFriendId, name: activeFriendId, image: null };
 
-            let msgs = allMessages.filter(m => m.roomId === roomId);
-            if (searchQuery) {
-                msgs = msgs.filter(m => (m.text || '').toLowerCase().includes(searchQuery));
-            }
+            const roomMsgs = allMessages
+                .filter((m) => m.roomId === roomId)
+                .filter((m) => !searchKeyword || (m.text || '').toLowerCase().includes(searchKeyword))
+                .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-            if (msgs.length === 0) {
+            if (roomMsgs.length === 0) {
                 container.innerHTML = `
-                    <div class="h-full flex flex-col items-center justify-center text-center px-6">
-                        <div class="bg-black/10 text-[#333D47] text-[11.5px] font-medium px-3.5 py-1.5 rounded-full">
-                            ${searchQuery ? '검색된 메시지가 없습니다.' : `${escapeHtml(peerUser.name)}님과 대화를 시작해 보세요!`}
+                    <div class="h-full flex flex-col items-center justify-center text-center px-6 py-10">
+                        <div class="bg-black/10 text-[#2E3A46] text-[11.5px] px-3.5 py-1.5 rounded-full">
+                            ${searchKeyword ? '일치하는 메시지가 없습니다.' : `${escapeHtml(friendUser.name)}님과 대화를 시작해 보세요!`}
                         </div>
                     </div>
                 `;
@@ -1971,64 +1933,80 @@
             }
 
             let html = '';
-            msgs.forEach((msg, idx) => {
-                const prev = msgs[idx - 1];
-                const isMine = msg.senderId === myProfile.uid;
+            roomMsgs.forEach((msg, idx) => {
+                const prev = idx > 0 ? roomMsgs[idx - 1] : null;
+                const next = idx < roomMsgs.length - 1 ? roomMsgs[idx + 1] : null;
+                const ts = msg.createdAt || Date.now();
 
-                // 날짜 구분선
-                if (!prev || !isSameDay(prev.createdAt, msg.createdAt)) {
+                if (!prev || !isSameDay(prev.createdAt || 0, ts)) {
                     html += `
                         <div class="flex justify-center my-3">
-                            <span class="bg-black/10 text-[#2E3A46] text-[11px] font-medium px-3 py-1 rounded-full">
-                                ${formatDateDivider(msg.createdAt)}
-                            </span>
+                            <span class="bg-black/15 text-white text-[11px] px-3 py-1 rounded-full">${formatDateDivider(ts)}</span>
                         </div>
                     `;
                 }
 
-                // 같은 사람이 1분 이내 연속 보낸 경우 프로필/꼬리 생략
-                const sameGroupAsPrev = prev &&
-                    prev.senderId === msg.senderId &&
-                    isSameDay(prev.createdAt, msg.createdAt) &&
-                    (msg.createdAt - prev.createdAt) < 60000;
+                const isMe = msg.senderId === myProfile.uid;
+                const isFirstInGroup = !prev || prev.senderId !== msg.senderId || !isSameDay(prev.createdAt || 0, ts);
+                const isLastInGroup = !next || next.senderId !== msg.senderId || !isSameDay(next.createdAt || 0, ts) || formatTime(next.createdAt || 0) !== formatTime(ts);
+                const timeStr = isLastInGroup ? `<span class="text-[10px] text-[#4B5A69] shrink-0 leading-none mb-0.5">${formatTime(ts)}</span>` : '';
 
-                const timeHtml = `<span class="text-[10px] text-[#4C5C6C] shrink-0 leading-none pb-0.5">${formatTime(msg.createdAt)}</span>`;
+                if (isMe) {
+                    let bubbleContent = '';
+                    if (msg.image) {
+                        bubbleContent = `
+                            <div onclick="openImageViewer('${msg.image}')" class="rounded-xl overflow-hidden shadow-xs cursor-zoom-in bg-white max-w-[220px]">
+                                <img src="${msg.image}" alt="전송한 사진" class="w-full h-auto block max-h-[260px] object-cover">
+                            </div>
+                        `;
+                    } else if (msg.isSticker) {
+                        bubbleContent = `<div class="text-5xl leading-none py-1 select-none">${escapeHtml(msg.text)}</div>`;
+                    } else {
+                        bubbleContent = `
+                            <div class="bubble-out ${isFirstInGroup ? 'has-tail' : ''} bg-[#FEE500] text-[#191919] text-[13.5px] leading-[1.45] px-3 py-2 rounded-xl shadow-2xs break-words whitespace-pre-wrap">
+                                ${escapeHtml(msg.text)}
+                            </div>
+                        `;
+                    }
 
-                let contentHtml = '';
-                if (msg.image) {
-                    contentHtml = `
-                        <div onclick="openImageViewer('${msg.image}')" class="rounded-xl overflow-hidden shadow-xs cursor-pointer max-w-[210px] bg-white/70 border border-black/5">
-                            <img src="${msg.image}" alt="전송된 사진" class="w-full h-auto max-h-[240px] object-cover block">
+                    html += `
+                        <div class="flex items-end justify-end space-x-1.5 ${isFirstInGroup ? 'mt-2' : 'mt-1'}">
+                            ${timeStr}
+                            <div class="max-w-[74%] flex flex-col items-end">
+                                ${bubbleContent}
+                            </div>
                         </div>
                     `;
-                } else if (msg.isSticker) {
-                    contentHtml = `<div class="text-[44px] leading-none py-1 select-none">${escapeHtml(msg.text)}</div>`;
                 } else {
-                    const bubbleClass = isMine
-                        ? `bubble-out ${sameGroupAsPrev ? '' : 'has-tail'} bg-[#FEE500] text-[#191919]`
-                        : `bubble-in ${sameGroupAsPrev ? '' : 'has-tail'} bg-white text-[#191919]`;
-                    contentHtml = `<div class="${bubbleClass} inline-block px-3 py-2 rounded-[12px] text-[13.5px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)] whitespace-pre-wrap break-words max-w-[230px] sm:max-w-[270px]">${escapeHtml(msg.text)}</div>`;
-                }
+                    let bubbleContent = '';
+                    if (msg.image) {
+                        bubbleContent = `
+                            <div onclick="openImageViewer('${msg.image}')" class="rounded-xl overflow-hidden shadow-xs cursor-zoom-in bg-white max-w-[220px]">
+                                <img src="${msg.image}" alt="받은 사진" class="w-full h-auto block max-h-[260px] object-cover">
+                            </div>
+                        `;
+                    } else if (msg.isSticker) {
+                        bubbleContent = `<div class="text-5xl leading-none py-1 select-none">${escapeHtml(msg.text)}</div>`;
+                    } else {
+                        bubbleContent = `
+                            <div class="bubble-in ${isFirstInGroup ? 'has-tail' : ''} bg-white text-[#191919] text-[13.5px] leading-[1.45] px-3 py-2 rounded-xl shadow-2xs break-words whitespace-pre-wrap">
+                                ${escapeHtml(msg.text)}
+                            </div>
+                        `;
+                    }
 
-                if (isMine) {
                     html += `
-                        <div class="flex items-end justify-end space-x-1.5 ${sameGroupAsPrev ? 'mt-1' : 'mt-2.5'}">
-                            ${timeHtml}
-                            ${contentHtml}
-                        </div>
-                    `;
-                } else {
-                    html += `
-                        <div class="flex items-start space-x-2 ${sameGroupAsPrev ? 'mt-1' : 'mt-2.5'}">
-                            ${sameGroupAsPrev
-                                ? '<div class="w-9 shrink-0"></div>'
-                                : `<div class="shrink-0 mt-0.5">${renderAvatarHtml(peerUser.image, 'w-9 h-9', 'squircle-sm')}</div>`
-                            }
-                            <div class="flex flex-col items-start min-w-0">
-                                ${sameGroupAsPrev ? '' : `<span class="text-[11.5px] font-medium text-[#2F3B47] mb-1 ml-0.5">${escapeHtml(peerUser.name)}</span>`}
+                        <div class="flex items-start space-x-2 ${isFirstInGroup ? 'mt-2' : 'mt-1'}">
+                            <div class="w-9 shrink-0">
+                                ${isFirstInGroup ? renderAvatarHtml(friendUser.image, 'w-9 h-9', 'squircle-sm') : ''}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                ${isFirstInGroup ? `<div class="text-[11.5px] text-[#3B4854] font-medium mb-1">${escapeHtml(friendUser.name)}</div>` : ''}
                                 <div class="flex items-end space-x-1.5">
-                                    ${contentHtml}
-                                    ${timeHtml}
+                                    <div class="max-w-[76%]">
+                                        ${bubbleContent}
+                                    </div>
+                                    ${timeStr}
                                 </div>
                             </div>
                         </div>
@@ -2041,124 +2019,64 @@
         }
 
         // ==========================================
-        // 8. 메시지, 스티커, 사진 전송
+        // 8. 메시지 / 스티커 / 사진 전송 및 모바일 첨부 서랍
         // ==========================================
-        async function sendMessageToPeer(peerUid, { text = '', isSticker = false, image = null }) {
-            if (!peerUid) return;
-            const now = Date.now();
-            const roomId = getRoomId(myProfile.uid, peerUid);
-
-            const msgObj = {
-                id: `m_${now}_${Math.random().toString(36).slice(2, 7)}`,
-                roomId,
-                senderId: myProfile.uid,
-                text,
-                isSticker,
-                image,
-                createdAt: now
-            };
-
-            allMessages.push(msgObj);
-            saveLocalMessages();
-
-            const previewText = image
-                ? '사진을 보냈습니다.'
-                : (isSticker ? `스티커 ${text}` : text);
-
-            roomsMap[roomId] = {
-                roomId,
-                participants: [myProfile.uid, peerUid],
-                lastMessage: previewText,
-                lastSenderId: myProfile.uid,
-                updatedAt: now
-            };
-
-            if (myFriendsMap[peerUid]) {
-                myFriendsMap[peerUid].lastReadAt = now;
-            }
-            saveLocalState();
-
-            renderMessages();
-            renderSidebar();
-
-            // 실시간 PeerJS 전송 (연결 안 되어 있으면 연결 시도 후 전송, 실패 시 큐에 보관)
-            const conn = peerConnections[peerUid];
-            if (conn && conn.open) {
-                sendPacket(conn, { type: 'message', message: msgObj });
-            } else {
-                if (!unsentQueues[peerUid]) unsentQueues[peerUid] = [];
-                unsentQueues[peerUid].push(msgObj);
-                connectToPeer(peerUid, 3500).catch(() => {});
-            }
-        }
-
         function updateSendButtonState() {
             const input = document.getElementById('message-input');
             const btn = document.getElementById('send-btn');
             if (!input || !btn) return;
-            if (input.value.trim().length > 0) {
-                btn.className = 'px-4 py-1.5 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] font-bold text-xs rounded-md transition cursor-pointer';
-            } else {
-                btn.className = 'px-4 py-1.5 bg-[#F2F2F2] text-[#A6A6A6] font-medium text-xs rounded-md transition cursor-default';
-            }
+            const hasText = input.value.trim().length > 0;
+            btn.className = hasText
+                ? 'px-4 py-1.5 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] font-bold text-xs rounded-md transition cursor-pointer'
+                : 'px-4 py-1.5 bg-[#F2F2F2] text-[#A6A6A6] font-medium text-xs rounded-md transition';
         }
 
         function handleInputKeydown(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 handleSendMessage(e);
             }
         }
 
-        async function handleSendMessage(e) {
+        function handleSendMessage(e) {
             if (e) e.preventDefault();
-            if (!activeFriendId) return;
             const input = document.getElementById('message-input');
             const text = input.value.trim();
-            if (!text) return;
+            if (!text || !activeFriendId) return;
             input.value = '';
             updateSendButtonState();
-            await sendMessageToPeer(activeFriendId, { text, isSticker: false, image: null });
-        }
-
-        // 모바일 입력창 처리
-        function updateMobileSendButtonState() {
-            const input = document.getElementById('mobile-message-input');
-            const btn = document.getElementById('mobile-send-btn');
-            if (!input || !btn) return;
-            if (input.value.trim().length > 0) {
-                btn.className = 'w-9 h-9 rounded-full bg-[#FEE500] hover:bg-[#FADA0A] active:scale-95 text-[#3A1D1D] flex items-center justify-center shrink-0 transition cursor-pointer shadow-xs';
-            } else {
-                btn.className = 'w-9 h-9 rounded-full bg-[#EAEAEA] text-[#A6A6A6] flex items-center justify-center shrink-0 transition cursor-default';
-            }
+            dispatchMessage({ text, isSticker: false, image: null });
         }
 
         function handleMobileInput() {
             const input = document.getElementById('mobile-message-input');
-            if (!input) return;
+            const btn = document.getElementById('mobile-send-btn');
+            if (!input || !btn) return;
             input.style.height = 'auto';
-            input.style.height = Math.min(input.scrollHeight, 96) + 'px';
-            updateMobileSendButtonState();
+            input.style.height = `${Math.min(input.scrollHeight, 96)}px`;
+
+            const hasText = input.value.trim().length > 0;
+            btn.className = hasText
+                ? 'w-9 h-9 rounded-full bg-[#FEE500] text-[#3A1D1D] flex items-center justify-center shrink-0 transition active:scale-95'
+                : 'w-9 h-9 rounded-full bg-[#EAEAEA] text-[#A6A6A6] flex items-center justify-center shrink-0 transition';
         }
 
         function handleMobileInputKeydown(e) {
-            const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-            if (e.key === 'Enter' && !e.shiftKey && !isTouchDevice) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 handleMobileSendMessage(e);
             }
         }
 
-        async function handleMobileSendMessage(e) {
+        function handleMobileSendMessage(e) {
             if (e) e.preventDefault();
-            if (!activeFriendId) return;
             const input = document.getElementById('mobile-message-input');
             const text = input.value.trim();
-            if (!text) return;
+            if (!text || !activeFriendId) return;
             input.value = '';
             input.style.height = 'auto';
-            updateMobileSendButtonState();
-            await sendMessageToPeer(activeFriendId, { text, isSticker: false, image: null });
+            handleMobileInput();
+            dispatchMessage({ text, isSticker: false, image: null });
         }
 
         function toggleMobileAttachDrawer() {
@@ -2169,10 +2087,9 @@
             if (willOpen) {
                 document.getElementById('emoji-picker').classList.add('hidden');
                 drawer.classList.remove('hidden');
-                if (icon) icon.classList.add('rotate-45');
+                if (icon) icon.style.transform = 'rotate(45deg)';
             } else {
-                drawer.classList.add('hidden');
-                if (icon) icon.classList.remove('rotate-45');
+                closeMobileAttachDrawer();
             }
         }
 
@@ -2180,38 +2097,36 @@
             const drawer = document.getElementById('mobile-attach-drawer');
             const icon = document.getElementById('mobile-plus-icon');
             if (drawer) drawer.classList.add('hidden');
-            if (icon) icon.classList.remove('rotate-45');
+            if (icon) icon.style.transform = 'rotate(0deg)';
         }
 
         function sendSticker(sticker) {
             if (!activeFriendId) return;
             document.getElementById('emoji-picker').classList.add('hidden');
-            sendMessageToPeer(activeFriendId, { text: sticker, isSticker: true, image: null });
+            dispatchMessage({ text: sticker, isSticker: true, image: null });
         }
 
         function sendQuickPromise() {
             if (!activeFriendId) return;
-            sendMessageToPeer(activeFriendId, { text: '우리 언제 만날까? 📅', isSticker: false, image: null });
+            dispatchMessage({ text: '📅 우리 언제 만날까? 시간 괜찮을 때 알려줘!', isSticker: false, image: null });
         }
 
         function sendQuickGreet() {
             if (!activeFriendId) return;
-            sendMessageToPeer(activeFriendId, { text: '안녕! 지금 뭐해? 😊', isSticker: false, image: null });
+            dispatchMessage({ text: '안녕! 반가워 😊', isSticker: false, image: null });
         }
 
-        // 사진 선택 -> 미리보기 모달 -> 전송
         async function handleChatImageSelect(e) {
             const file = e.target.files && e.target.files[0];
             e.target.value = '';
             if (!file || !activeFriendId) return;
-
             try {
                 pendingChatImage = await processChatImage(file, 800);
                 document.getElementById('image-send-preview').src = pendingChatImage;
                 document.getElementById('image-send-modal').classList.remove('hidden');
             } catch (err) {
-                console.error('이미지 처리 실패:', err);
-                showToast('이미지를 불러오지 못했습니다.');
+                console.error('사진 처리 오류:', err);
+                showToast('사진을 불러오지 못했습니다.');
             }
         }
 
@@ -2220,20 +2135,165 @@
             document.getElementById('image-send-modal').classList.add('hidden');
         }
 
-        async function confirmSendChatImage() {
+        function confirmSendChatImage() {
             if (!pendingChatImage || !activeFriendId) return;
             const imgData = pendingChatImage;
             closeImageSendModal();
-            await sendMessageToPeer(activeFriendId, { text: '', isSticker: false, image: imgData });
+            dispatchMessage({ text: '', isSticker: false, image: imgData });
+        }
+
+        function dispatchMessage({ text, isSticker, image }) {
+            if (!activeFriendId) return;
+            const targetUid = activeFriendId;
+            const roomId = getRoomId(myProfile.uid, targetUid);
+            const now = Date.now();
+
+            const msgObj = {
+                id: `${now}_${Math.random().toString(36).slice(2, 7)}`,
+                roomId,
+                senderId: myProfile.uid,
+                text: text || '',
+                isSticker: Boolean(isSticker),
+                image: image || null,
+                createdAt: now
+            };
+
+            allMessages.push(msgObj);
+
+            const previewText = msgObj.image
+                ? '사진을 보냈습니다.'
+                : (msgObj.isSticker ? '(이모티콘)' : msgObj.text);
+
+            roomsMap[roomId] = {
+                roomId,
+                participants: [myProfile.uid, targetUid],
+                lastMessage: previewText,
+                lastSenderId: myProfile.uid,
+                updatedAt: now
+            };
+
+            if (myFriendsMap[targetUid]) {
+                myFriendsMap[targetUid].lastReadAt = now;
+            }
+
+            saveLocalState();
+            saveLocalMessages();
+            renderMessages();
+            renderSidebar();
+
+            // P2P 전송 시도 (오프라인 시 큐에 보관 후 재접속 시 자동 전송)
+            const conn = peerConnections[targetUid];
+            if (conn && conn.open) {
+                sendPacket(conn, {
+                    type: 'message',
+                    message: msgObj,
+                    senderProfile: { ...myProfile }
+                });
+            } else {
+                if (!unsentQueues[targetUid]) unsentQueues[targetUid] = [];
+                unsentQueues[targetUid].push(msgObj);
+                connectToPeer(targetUid, 3000).catch(() => {});
+            }
         }
 
         function openImageViewer(src) {
+            if (!src) return;
             document.getElementById('image-viewer-img').src = src;
             document.getElementById('image-viewer-modal').classList.remove('hidden');
         }
 
         function closeImageViewer() {
             document.getElementById('image-viewer-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 8-1. 카메라 촬영 (모바일 네이티브 카메라 + PC 웹캠 지원)
+        // ==========================================
+        let webcamStream = null;
+        let webcamTarget = 'chat'; // 'chat' | 'profile'
+
+        async function triggerCameraCapture(target = 'chat') {
+            webcamTarget = target;
+            if (target === 'chat' && !activeFriendId) return;
+
+            // 스마트폰/태블릿에서는 OS 기본 카메라 앱을 즉시 실행
+            if (detectedDevice.isMobile || detectedDevice.isTablet) {
+                const inputId = target === 'profile' ? 'my-camera-input' : 'chat-camera-input';
+                const inputEl = document.getElementById(inputId);
+                if (inputEl) inputEl.click();
+                return;
+            }
+
+            // PC 환경에서는 웹캠 스트림 시도, 없으면 파일 선택기로 자연스럽게 폴백
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    webcamStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: target === 'profile' ? 'user' : 'environment' },
+                        audio: false
+                    });
+                    const video = document.getElementById('webcam-video');
+                    video.srcObject = webcamStream;
+                    document.getElementById('webcam-modal').classList.remove('hidden');
+                    return;
+                } catch (err) {
+                    // 웹캠 권한 거부 또는 장치 없음 -> 파일 선택 폴백
+                }
+            }
+
+            const fallbackId = target === 'profile' ? 'my-camera-input' : 'chat-camera-input';
+            const fallbackEl = document.getElementById(fallbackId);
+            if (fallbackEl) fallbackEl.click();
+        }
+
+        function closeWebcamModal() {
+            document.getElementById('webcam-modal').classList.add('hidden');
+            if (webcamStream) {
+                webcamStream.getTracks().forEach((track) => track.stop());
+                webcamStream = null;
+            }
+            const video = document.getElementById('webcam-video');
+            if (video) video.srcObject = null;
+        }
+
+        function captureWebcamFrame() {
+            const video = document.getElementById('webcam-video');
+            if (!video || !video.videoWidth || !video.videoHeight) return;
+
+            const canvas = document.createElement('canvas');
+            if (webcamTarget === 'profile') {
+                const size = 256;
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                const minSide = Math.min(video.videoWidth, video.videoHeight);
+                const sx = (video.videoWidth - minSide) / 2;
+                const sy = (video.videoHeight - minSide) / 2;
+                ctx.drawImage(video, sx, sy, minSide, minSide, 0, 0, size, size);
+                pendingMyImage = canvas.toDataURL('image/jpeg', 0.82);
+                closeWebcamModal();
+                document.getElementById('my-profile-preview').innerHTML = renderAvatarHtml(pendingMyImage, 'w-20 h-20', 'squircle-lg');
+            } else {
+                const maxDim = 800;
+                let w = video.videoWidth;
+                let h = video.videoHeight;
+                if (w > maxDim || h > maxDim) {
+                    if (w >= h) {
+                        h = Math.round((h * maxDim) / w);
+                        w = maxDim;
+                    } else {
+                        w = Math.round((w * maxDim) / h);
+                        h = maxDim;
+                    }
+                }
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0, w, h);
+                pendingChatImage = canvas.toDataURL('image/jpeg', 0.8);
+                closeWebcamModal();
+                document.getElementById('image-send-preview').src = pendingChatImage;
+                document.getElementById('image-send-modal').classList.remove('hidden');
+            }
         }
 
         // ==========================================
@@ -2245,7 +2305,7 @@
             if (!stickerGrid || !emojiGrid) return;
 
             stickerGrid.innerHTML = '';
-            BIG_STICKERS.forEach(sticker => {
+            BIG_STICKERS.forEach((sticker) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.textContent = sticker;
@@ -2255,7 +2315,7 @@
             });
 
             emojiGrid.innerHTML = '';
-            CHAT_EMOJIS.forEach(emoji => {
+            CHAT_EMOJIS.forEach((emoji) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.textContent = emoji;
@@ -2377,7 +2437,6 @@
             let isOffline = false;
 
             try {
-                // 상대가 온라인이면 연결해 실시간 프로필 조회 (최대 2.5초 대기)
                 await connectToPeer(rawCode, 2500);
                 if (!usersMap[rawCode]) {
                     fetchedProfile = await new Promise((resolve) => {
@@ -2537,7 +2596,7 @@
 
             delete myFriendsMap[targetUid];
             delete roomsMap[roomId];
-            allMessages = allMessages.filter(m => m.roomId !== roomId);
+            allMessages = allMessages.filter((m) => m.roomId !== roomId);
 
             saveLocalState();
             saveLocalMessages();
@@ -2578,8 +2637,46 @@
             }, { passive: true });
         }
 
+        // ==========================================
+        // 14. 모바일 가상 키보드 올라올 때 입력칸 및 메시지창 자동 높이 맞춤
+        // ==========================================
+        function syncViewportHeight() {
+            const vv = window.visualViewport;
+            const vh = vv ? vv.height : window.innerHeight;
+            document.documentElement.style.setProperty('--app-vh', `${vh}px`);
+
+            if (vv && vv.offsetTop > 0) {
+                window.scrollTo(0, 0);
+            }
+
+            if (activeFriendId) {
+                const msgBox = document.getElementById('messages-container');
+                if (msgBox) {
+                    msgBox.scrollTop = msgBox.scrollHeight;
+                }
+            }
+        }
+
+        function initVisualViewportHandler() {
+            syncViewportHeight();
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', syncViewportHeight);
+                window.visualViewport.addEventListener('scroll', syncViewportHeight);
+            }
+            window.addEventListener('focusin', (e) => {
+                if (e.target && (e.target.id === 'mobile-message-input' || e.target.id === 'message-input')) {
+                    setTimeout(syncViewportHeight, 80);
+                    setTimeout(syncViewportHeight, 260);
+                }
+            });
+            window.addEventListener('focusout', () => {
+                setTimeout(syncViewportHeight, 100);
+            });
+        }
+
         // 화면 크기 변경 대응
         window.addEventListener('resize', () => {
+            syncViewportHeight();
             applyLayoutMode();
             if (currentTab === 'more') renderSidebar();
         });
@@ -2590,6 +2687,7 @@
             updateMuteUI();
             initEmojiPicker();
             initMobileSwipeBack();
+            initVisualViewportHandler();
             applyLayoutMode();
             switchTab('friends');
             initRealtimeChat();
