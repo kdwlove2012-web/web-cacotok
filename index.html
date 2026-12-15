@@ -6,6 +6,8 @@
     <title>웹 카톡 - 나만의 채팅 앱</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS CDN (GitHub Pages 등 외부 호스팅용 실시간 P2P 연결) -->
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <!-- Google Fonts: Noto Sans KR & Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
@@ -533,18 +535,47 @@
         알림 메시지
     </div>
 
-    <!-- ================= Firebase 실시간 채팅 로직 ================= -->
+    <!-- ================= 실시간 채팅 로직 (Firebase / 외부 호스팅 P2P 자동 전환) ================= -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // --- Firebase 환경 변수 및 초기화 ---
+        // --- 실행 환경 감지 (미리보기 Firebase vs GitHub Pages P2P) ---
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+        let parsedFirebaseConfig = null;
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                const cfg = JSON.parse(__firebase_config);
+                if (cfg && cfg.apiKey && cfg.projectId) {
+                    parsedFirebaseConfig = cfg;
+                }
+            }
+        } catch (e) {
+            parsedFirebaseConfig = null;
+        }
+
+        let useFirebase = false;
+        let app = null;
+        let auth = null;
+        let db = null;
+
+        if (parsedFirebaseConfig) {
+            try {
+                app = initializeApp(parsedFirebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                useFirebase = true;
+            } catch (err) {
+                console.error('Firebase 초기화 실패, P2P 모드로 전환합니다:', err);
+                useFirebase = false;
+            }
+        }
+
+        // --- P2P (PeerJS) 상태 ---
+        let peer = null;
+        const peerConnections = {}; // peerUid -> DataConnection
+        const pendingConnectResolvers = {}; // peerUid -> { resolve, reject, timer }
 
         // --- 상수 ---
         const BIG_STICKERS = ['🦁👍', '🍑💕', '🐶🎉', '🐱💤', '🐻🔥', '🐤😆', '❤️', '🙌✨'];
@@ -652,7 +683,7 @@
             reader.readAsDataURL(file);
         }
 
-        // --- 클립보드 복사 (iFrame 호환 execCommand 사용) ---
+        // --- 클립보드 복사 (iFrame 및 외부 브라우저 호환) ---
         function copyTextToClipboard(text) {
             if (!text) return;
             const textarea = document.createElement('textarea');
@@ -679,6 +710,15 @@
         }
 
         // --- 유틸리티 ---
+        function generateShortPeerId() {
+            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+            let code = 'kt-';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
         function getRoomId(uid1, uid2) {
             return [uid1, uid2].sort().join('_');
         }
@@ -686,7 +726,7 @@
         function getFriendProfile(uid) {
             return usersMap[uid] || {
                 uid,
-                name: '알 수 없는 사용자',
+                name: `친구 (${uid})`,
                 status: '',
                 image: null
             };
@@ -718,7 +758,7 @@
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => {
                 toast.classList.add('hidden');
-            }, 2400);
+            }, 2600);
         }
 
         function toggleMute() {
@@ -732,8 +772,24 @@
             showToast(muted ? '채팅 알림을 껐습니다 🔕' : '채팅 알림을 켰습니다 🔔');
         }
 
-        // --- Firebase 인증 및 실시간 구독 시작 ---
+        function updateMyUidDisplays(uidText) {
+            const mEl = document.getElementById('modal-my-uid-text');
+            const pEl = document.getElementById('profile-my-uid-text');
+            if (mEl) mEl.textContent = uidText;
+            if (pEl) pEl.textContent = uidText;
+        }
+
+        // --- 실시간 채팅 초기화 (Firebase 또는 P2P 자동 분기) ---
         async function initRealtimeChat() {
+            if (useFirebase) {
+                await initFirebaseChat();
+            } else {
+                initP2PChat();
+            }
+        }
+
+        // 1) Firebase 모드 초기화
+        async function initFirebaseChat() {
             try {
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
@@ -744,8 +800,7 @@
                 if (!currentUser) return;
 
                 myProfile.uid = currentUser.uid;
-                document.getElementById('modal-my-uid-text').textContent = currentUser.uid;
-                document.getElementById('profile-my-uid-text').textContent = currentUser.uid;
+                updateMyUidDisplays(currentUser.uid);
 
                 // 내 공개 프로필 문서 확인 및 생성
                 const myUserRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
@@ -765,15 +820,15 @@
                 startFirestoreListeners();
                 renderSidebar();
             } catch (err) {
-                console.error('인증 초기화 오류:', err);
-                showToast('연결 중 오류가 발생했습니다. 새로고침해 주세요.');
+                console.error('Firebase 인증 오류, P2P 모드로 전환합니다:', err);
+                useFirebase = false;
+                initP2PChat();
             }
         }
 
         function startFirestoreListeners() {
             if (!currentUser) return;
 
-            // 1. 전체 사용자 공개 프로필 구독
             const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
             onSnapshot(usersCol, (snapshot) => {
                 const nextUsers = {};
@@ -788,7 +843,6 @@
                 renderSidebar();
             }, (err) => console.error('users 구독 오류:', err));
 
-            // 2. 내 친구 목록 구독
             const friendsCol = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'friends');
             onSnapshot(friendsCol, (snapshot) => {
                 const nextFriends = {};
@@ -800,7 +854,6 @@
                 renderSidebar();
             }, (err) => console.error('friends 구독 오류:', err));
 
-            // 3. 채팅방 메타데이터 구독
             const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
             onSnapshot(roomsCol, (snapshot) => {
                 const nextRooms = {};
@@ -814,7 +867,6 @@
                 renderSidebar();
             }, (err) => console.error('rooms 구독 오류:', err));
 
-            // 4. 전체 메시지 실시간 구독 (메모리에서 roomId 필터/정렬)
             const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'messages');
             onSnapshot(msgsCol, (snapshot) => {
                 const list = [];
@@ -831,13 +883,183 @@
             }, (err) => console.error('messages 구독 오류:', err));
         }
 
+        // 2) GitHub Pages 등 외부 호스팅용 PeerJS P2P 실시간 모드
+        function initP2PChat() {
+            if (typeof Peer === 'undefined') {
+                updateMyUidDisplays('실시간 서버 로드 실패');
+                showToast('네트워크 연결을 확인한 뒤 새로고침해 주세요.');
+                return;
+            }
+
+            const newId = generateShortPeerId();
+            updateMyUidDisplays('친구 코드 발급 중...');
+
+            try {
+                peer = new Peer(newId, { debug: 1 });
+            } catch (err) {
+                console.error('Peer 생성 실패:', err);
+                showToast('실시간 연결 초기화에 실패했습니다.');
+                return;
+            }
+
+            peer.on('open', (id) => {
+                currentUser = { uid: id };
+                myProfile.uid = id;
+                usersMap[id] = { ...myProfile };
+                updateMyUidDisplays(id);
+                renderSidebar();
+            });
+
+            peer.on('connection', (conn) => {
+                setupP2PConnection(conn);
+            });
+
+            peer.on('error', (err) => {
+                console.error('PeerJS 오류:', err);
+                if (err.type === 'unavailable-id') {
+                    // 중복 ID 발생 시 새 코드로 재시도
+                    setTimeout(() => initP2PChat(), 300);
+                } else if (err.type === 'peer-unavailable') {
+                    // 연결 대기 중인 친구 추가 요청 거부
+                    Object.keys(pendingConnectResolvers).forEach(uid => {
+                        const pending = pendingConnectResolvers[uid];
+                        clearTimeout(pending.timer);
+                        delete pendingConnectResolvers[uid];
+                        pending.reject(new Error('상대방이 현재 접속 중이 아니거나 코드가 잘못되었습니다.'));
+                    });
+                }
+            });
+        }
+
+        function setupP2PConnection(conn) {
+            const peerUid = conn.peer;
+            peerConnections[peerUid] = conn;
+
+            conn.on('open', () => {
+                // 연결되면 내 최신 프로필 전송
+                conn.send({ type: 'profile', profile: myProfile });
+
+                // 연결 대기 Promise가 있으면 성공 처리
+                if (pendingConnectResolvers[peerUid]) {
+                    clearTimeout(pendingConnectResolvers[peerUid].timer);
+                    pendingConnectResolvers[peerUid].resolve(conn);
+                    delete pendingConnectResolvers[peerUid];
+                }
+            });
+
+            conn.on('data', (data) => {
+                handleP2PData(peerUid, data);
+            });
+
+            conn.on('close', () => {
+                if (peerConnections[peerUid] === conn) {
+                    delete peerConnections[peerUid];
+                }
+            });
+
+            conn.on('error', (err) => {
+                console.error('P2P 연결 오류:', err);
+                if (pendingConnectResolvers[peerUid]) {
+                    clearTimeout(pendingConnectResolvers[peerUid].timer);
+                    pendingConnectResolvers[peerUid].reject(err);
+                    delete pendingConnectResolvers[peerUid];
+                }
+            });
+        }
+
+        function handleP2PData(peerUid, data) {
+            if (!data || !currentUser) return;
+
+            if (data.type === 'profile' && data.profile) {
+                usersMap[peerUid] = {
+                    uid: peerUid,
+                    name: data.profile.name || `친구 (${peerUid})`,
+                    status: data.profile.status || '',
+                    image: data.profile.image || null
+                };
+                // 상대가 먼저 연결했을 때 채팅방 목록에 표시되도록 방 메타데이터 준비
+                const roomId = getRoomId(currentUser.uid, peerUid);
+                if (!roomsMap[roomId]) {
+                    roomsMap[roomId] = {
+                        roomId,
+                        participants: [currentUser.uid, peerUid].sort(),
+                        lastMessage: '실시간으로 연결되었습니다.',
+                        lastSenderId: peerUid,
+                        updatedAt: Date.now()
+                    };
+                }
+                updateActiveChatHeader();
+                renderSidebar();
+            } else if (data.type === 'message' && data.message) {
+                const msg = data.message;
+                const roomId = getRoomId(currentUser.uid, peerUid);
+                msg.roomId = roomId;
+
+                if (!allMessages.some(m => m.id === msg.id)) {
+                    allMessages.push(msg);
+                }
+
+                const preview = msg.image
+                    ? '사진을 보냈습니다.'
+                    : (msg.isSticker ? `(이모티콘) ${msg.text}` : msg.text);
+
+                roomsMap[roomId] = {
+                    roomId,
+                    participants: [currentUser.uid, peerUid].sort(),
+                    lastMessage: preview,
+                    lastSenderId: peerUid,
+                    updatedAt: msg.timestamp || Date.now()
+                };
+
+                if (activeFriendId === peerUid) {
+                    renderMessages();
+                    markRoomAsRead(peerUid);
+                } else if (!muted) {
+                    const sender = getFriendProfile(peerUid);
+                    showToast(`${sender.name}: ${preview}`);
+                }
+                renderSidebar();
+            }
+        }
+
+        function connectToP2PPeer(friendUid) {
+            return new Promise((resolve, reject) => {
+                if (!peer || !peer.open) {
+                    reject(new Error('내 친구 코드가 아직 발급되지 않았습니다. 잠시 후 다시 시도해 주세요.'));
+                    return;
+                }
+                const existing = peerConnections[friendUid];
+                if (existing && existing.open) {
+                    existing.send({ type: 'profile', profile: myProfile });
+                    resolve(existing);
+                    return;
+                }
+
+                const conn = peer.connect(friendUid, { reliable: true });
+                const timer = setTimeout(() => {
+                    if (pendingConnectResolvers[friendUid]) {
+                        delete pendingConnectResolvers[friendUid];
+                        reject(new Error('연결 시간이 초과되었습니다. 친구가 사이트를 켜두고 있는지 확인해 주세요.'));
+                    }
+                }, 8000);
+
+                pendingConnectResolvers[friendUid] = { resolve, reject, timer };
+                setupP2PConnection(conn);
+            });
+        }
+
         async function markRoomAsRead(peerUid) {
             if (!currentUser || !myFriendsMap[peerUid]) return;
-            try {
-                const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', peerUid);
-                await updateDoc(friendRef, { lastReadAt: Date.now() });
-            } catch (e) {
-                // 무시
+            const now = Date.now();
+            if (useFirebase) {
+                try {
+                    const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', peerUid);
+                    await updateDoc(friendRef, { lastReadAt: now });
+                } catch (e) {
+                    // 무시
+                }
+            } else {
+                myFriendsMap[peerUid].lastReadAt = now;
             }
         }
 
@@ -934,9 +1156,15 @@
                 showToast('먼저 친구 추가를 해주세요.');
                 return;
             }
-            const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
             const nextFav = !existing.favorite;
-            await updateDoc(friendRef, { favorite: nextFav });
+            if (useFirebase) {
+                const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
+                await updateDoc(friendRef, { favorite: nextFav });
+            } else {
+                myFriendsMap[friendUid].favorite = nextFav;
+                updateActiveChatHeader();
+                renderSidebar();
+            }
             const profile = getFriendProfile(friendUid);
             showToast(nextFav ? `${profile.name}님을 즐겨찾기에 추가했습니다.` : `${profile.name}님을 즐겨찾기에서 해제했습니다.`);
         }
@@ -988,7 +1216,7 @@
                     <div class="mb-2.5 px-2.5 py-2 bg-[#F8F9FA] rounded-xl border border-gray-100 flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <div class="text-[10px] font-semibold text-gray-400">내 친구 코드 (친구에게 알려주세요)</div>
-                            <div class="text-[11px] font-mono text-gray-700 break-all select-all leading-snug mt-0.5">${escapeHTML(myProfile.uid || '연결 중...')}</div>
+                            <div class="text-[11px] font-mono text-gray-700 break-all select-all leading-snug mt-0.5">${escapeHTML(myProfile.uid || '코드 발급 중...')}</div>
                         </div>
                         <button onclick="copyMyUserId()" class="px-2.5 py-1.5 bg-white hover:bg-gray-100 border border-gray-200 text-[#191919] font-semibold text-[11px] rounded-lg shrink-0 transition">
                             복사
@@ -1119,10 +1347,10 @@
                     </div>
                     <div class="p-3 bg-[#F8F9FA] rounded-2xl mb-4 border border-gray-100">
                         <div class="flex items-center justify-between mb-1">
-                            <span class="text-[11px] font-semibold text-gray-500">내 친구 코드 (전체 ID)</span>
+                            <span class="text-[11px] font-semibold text-gray-500">내 친구 코드 (${useFirebase ? '클라우드' : '실시간 P2P'})</span>
                             <button onclick="copyMyUserId()" class="text-[11px] font-semibold text-blue-600 hover:underline">복사하기</button>
                         </div>
-                        <div class="text-[11px] font-mono text-gray-700 break-all select-all">${escapeHTML(myProfile.uid || '연결 중...')}</div>
+                        <div class="text-[11px] font-mono text-gray-700 break-all select-all">${escapeHTML(myProfile.uid || '코드 발급 중...')}</div>
                     </div>
                     <div class="grid grid-cols-2 gap-2.5 text-xs">
                         <button onclick="openAddFriendModal()" class="p-3.5 bg-[#F8F9FA] hover:bg-gray-100 rounded-xl flex flex-col items-center space-y-1.5 transition">
@@ -1165,13 +1393,20 @@
 
         async function quickAddCurrentPeer() {
             if (!currentUser || !activeFriendId) return;
-            const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', activeFriendId);
-            await setDoc(friendRef, {
+            const entry = {
                 friendUid: activeFriendId,
                 favorite: false,
                 lastReadAt: Date.now(),
                 addedAt: Date.now()
-            });
+            };
+            if (useFirebase) {
+                const friendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', activeFriendId);
+                await setDoc(friendRef, entry);
+            } else {
+                myFriendsMap[activeFriendId] = entry;
+                updateActiveChatHeader();
+                renderSidebar();
+            }
             showToast(`${getFriendProfile(activeFriendId).name}님을 친구 목록에 추가했습니다!`);
         }
 
@@ -1279,7 +1514,7 @@
                         container.insertAdjacentHTML('beforeend', `
                             <div class="flex justify-end items-end space-x-1.5">
                                 <span class="text-[10px] text-[#4E5D6C] mb-0.5 shrink-0">${timeStr}</span>
-                                <div onclick="openImageViewer('${msg.image}')" class="max-w-[220px] sm:max-w-[250px] rounded-xl overflow-hidden shadow-sm border border-black/5 bg-white cursor-zoom-in">
+                                <div onclick="openImageViewerById('${escapeHTML(msg.id)}')" class="max-w-[220px] sm:max-w-[250px] rounded-xl overflow-hidden shadow-sm border border-black/5 bg-white cursor-zoom-in">
                                     <img src="${msg.image}" alt="전송한 사진" class="w-full h-auto block">
                                 </div>
                             </div>
@@ -1304,7 +1539,7 @@
                     let contentHTML = '';
                     if (msg.image) {
                         contentHTML = `
-                            <div onclick="openImageViewer('${msg.image}')" class="max-w-[220px] sm:max-w-[250px] rounded-xl overflow-hidden shadow-sm border border-black/5 bg-white cursor-zoom-in">
+                            <div onclick="openImageViewerById('${escapeHTML(msg.id)}')" class="max-w-[220px] sm:max-w-[250px] rounded-xl overflow-hidden shadow-sm border border-black/5 bg-white cursor-zoom-in">
                                 <img src="${msg.image}" alt="받은 사진" class="w-full h-auto block">
                             </div>
                         `;
@@ -1346,7 +1581,7 @@
             }
         }
 
-        // --- 메시지, 스티커, 이미지 Firestore 전송 ---
+        // --- 메시지, 스티커, 이미지 전송 ---
         function handleInputKeydown(e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -1364,23 +1599,23 @@
 
             input.value = '';
             updateSendButtonState();
-            await pushMessageToFirestore(activeFriendId, { text, isSticker: false, image: null });
+            await sendMessageToPeer(activeFriendId, { text, isSticker: false, image: null });
         }
 
         async function sendSticker(stickerText) {
             if (!activeFriendId || !currentUser) return;
             document.getElementById('emoji-picker').classList.add('hidden');
-            await pushMessageToFirestore(activeFriendId, { text: stickerText, isSticker: true, image: null });
+            await sendMessageToPeer(activeFriendId, { text: stickerText, isSticker: true, image: null });
         }
 
         async function sendQuickPromise() {
             if (!activeFriendId || !currentUser) return;
-            await pushMessageToFirestore(activeFriendId, { text: '내일 어디서 만날까?', isSticker: false, image: null });
+            await sendMessageToPeer(activeFriendId, { text: '내일 어디서 만날까?', isSticker: false, image: null });
         }
 
         async function sendQuickGreet() {
             if (!activeFriendId || !currentUser) return;
-            await pushMessageToFirestore(activeFriendId, { text: '안녕! 지금 뭐해?', isSticker: false, image: null });
+            await sendMessageToPeer(activeFriendId, { text: '안녕! 지금 뭐해?', isSticker: false, image: null });
         }
 
         function handleChatImageSelect(event) {
@@ -1399,16 +1634,17 @@
             const imgData = pendingChatImage;
             pendingChatImage = null;
             closeModal('image-send-modal');
-            await pushMessageToFirestore(activeFriendId, { text: '', isSticker: false, image: imgData });
+            await sendMessageToPeer(activeFriendId, { text: '', isSticker: false, image: imgData });
         }
 
-        function openImageViewer(src) {
-            if (!src) return;
-            document.getElementById('image-viewer-img').src = src;
+        function openImageViewerById(msgId) {
+            const target = allMessages.find(m => m.id === msgId);
+            if (!target || !target.image) return;
+            document.getElementById('image-viewer-img').src = target.image;
             document.getElementById('image-viewer-modal').classList.remove('hidden');
         }
 
-        async function pushMessageToFirestore(peerUid, payload) {
+        async function sendMessageToPeer(peerUid, payload) {
             if (!currentUser) return;
             const roomId = getRoomId(currentUser.uid, peerUid);
             const now = Date.now();
@@ -1416,29 +1652,55 @@
                 ? '사진을 보냈습니다.'
                 : (payload.isSticker ? `(이모티콘) ${payload.text}` : payload.text);
 
-            try {
-                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'messages'), {
-                    roomId,
-                    senderId: currentUser.uid,
-                    text: payload.text || '',
-                    isSticker: Boolean(payload.isSticker),
-                    image: payload.image || null,
-                    time: formatTime(now),
-                    timestamp: now
-                });
+            const msgBody = {
+                roomId,
+                senderId: currentUser.uid,
+                text: payload.text || '',
+                isSticker: Boolean(payload.isSticker),
+                image: payload.image || null,
+                time: formatTime(now),
+                timestamp: now
+            };
 
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomId), {
+            if (useFirebase) {
+                try {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'messages'), msgBody);
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomId), {
+                        roomId,
+                        participants: [currentUser.uid, peerUid].sort(),
+                        lastMessage: preview,
+                        lastSenderId: currentUser.uid,
+                        updatedAt: now
+                    }, { merge: true });
+                    await markRoomAsRead(peerUid);
+                } catch (err) {
+                    console.error('메시지 전송 오류:', err);
+                    showToast('메시지 전송에 실패했습니다. 다시 시도해 주세요.');
+                }
+            } else {
+                // P2P 실시간 전송
+                const localMsg = {
+                    id: 'm_' + now + '_' + Math.random().toString(36).slice(2, 8),
+                    ...msgBody
+                };
+                allMessages.push(localMsg);
+                roomsMap[roomId] = {
                     roomId,
                     participants: [currentUser.uid, peerUid].sort(),
                     lastMessage: preview,
                     lastSenderId: currentUser.uid,
                     updatedAt: now
-                }, { merge: true });
+                };
+                renderMessages();
+                renderSidebar();
 
-                await markRoomAsRead(peerUid);
-            } catch (err) {
-                console.error('메시지 전송 오류:', err);
-                showToast('메시지 전송에 실패했습니다. 다시 시도해 주세요.');
+                try {
+                    const conn = await connectToP2PPeer(peerUid);
+                    conn.send({ type: 'message', message: localMsg });
+                } catch (err) {
+                    console.error('P2P 전송 실패:', err);
+                    showToast('상대방과 연결이 끊겨 있습니다. 상대방이 창을 열어두었는지 확인해 주세요.');
+                }
             }
         }
 
@@ -1499,7 +1761,7 @@
 
         function openAddFriendModal() {
             if (!currentUser) {
-                showToast('서버에 연결 중입니다. 잠시만 기다려 주세요.');
+                showToast('친구 코드를 발급 중입니다. 잠시만 기다려 주세요.');
                 return;
             }
             document.getElementById('friend-uid-input').value = '';
@@ -1529,32 +1791,58 @@
 
             const submitBtn = document.getElementById('add-friend-submit-btn');
             submitBtn.disabled = true;
-            submitBtn.textContent = '확인 중...';
+            submitBtn.textContent = '연결 중...';
 
             try {
-                const targetRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', friendUid);
-                const targetSnap = await getDoc(targetRef);
+                if (useFirebase) {
+                    const targetRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', friendUid);
+                    const targetSnap = await getDoc(targetRef);
 
-                if (!targetSnap.exists()) {
-                    showToast('존재하지 않는 친구 코드입니다. 코드를 다시 확인해 주세요.');
-                    return;
+                    if (!targetSnap.exists()) {
+                        showToast('존재하지 않는 친구 코드입니다. 코드를 다시 확인해 주세요.');
+                        return;
+                    }
+
+                    const friendData = targetSnap.data();
+                    const myFriendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
+                    await setDoc(myFriendRef, {
+                        friendUid,
+                        favorite: false,
+                        lastReadAt: Date.now(),
+                        addedAt: Date.now()
+                    });
+
+                    closeModal('add-friend-modal');
+                    showToast(`${friendData.name || '친구'}님이 친구 목록에 추가되었습니다!`);
+                    openChatRoom(friendUid);
+                } else {
+                    // P2P 모드: 상대방에게 직접 연결 시도
+                    await connectToP2PPeer(friendUid);
+
+                    myFriendsMap[friendUid] = {
+                        friendUid,
+                        favorite: false,
+                        lastReadAt: Date.now(),
+                        addedAt: Date.now()
+                    };
+                    const roomId = getRoomId(currentUser.uid, friendUid);
+                    if (!roomsMap[roomId]) {
+                        roomsMap[roomId] = {
+                            roomId,
+                            participants: [currentUser.uid, friendUid].sort(),
+                            lastMessage: '실시간으로 연결되었습니다.',
+                            lastSenderId: currentUser.uid,
+                            updatedAt: Date.now()
+                        };
+                    }
+
+                    closeModal('add-friend-modal');
+                    showToast('친구와 실시간으로 연결되었습니다!');
+                    openChatRoom(friendUid);
                 }
-
-                const friendData = targetSnap.data();
-                const myFriendRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', friendUid);
-                await setDoc(myFriendRef, {
-                    friendUid,
-                    favorite: false,
-                    lastReadAt: Date.now(),
-                    addedAt: Date.now()
-                });
-
-                closeModal('add-friend-modal');
-                showToast(`${friendData.name || '친구'}님이 친구 목록에 추가되었습니다!`);
-                openChatRoom(friendUid);
             } catch (err) {
                 console.error('친구 추가 오류:', err);
-                showToast('친구 추가 중 오류가 발생했습니다.');
+                showToast(err.message || '친구 연결에 실패했습니다. 코드를 확인해 주세요.');
             } finally {
                 submitBtn.disabled = false;
                 submitBtn.textContent = '친구 추가';
@@ -1574,28 +1862,44 @@
 
         async function handleSaveProfile(e) {
             e.preventDefault();
-            if (!currentUser) return;
-
             const name = document.getElementById('my-name-input').value.trim();
             const status = document.getElementById('my-status-input').value.trim();
             if (!name) return;
 
-            try {
-                const myUserRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
-                await setDoc(myUserRef, {
-                    uid: currentUser.uid,
-                    name,
-                    status,
-                    image: pendingMyImage,
-                    updatedAt: Date.now()
-                }, { merge: true });
+            myProfile.name = name;
+            myProfile.status = status;
+            myProfile.image = pendingMyImage;
 
-                closeModal('profile-modal');
-                showToast('프로필이 저장되었습니다.');
-            } catch (err) {
-                console.error('프로필 저장 오류:', err);
-                showToast('프로필 저장에 실패했습니다.');
+            if (useFirebase && currentUser) {
+                try {
+                    const myUserRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
+                    await setDoc(myUserRef, {
+                        uid: currentUser.uid,
+                        name,
+                        status,
+                        image: pendingMyImage,
+                        updatedAt: Date.now()
+                    }, { merge: true });
+                } catch (err) {
+                    console.error('프로필 저장 오류:', err);
+                    showToast('프로필 저장에 실패했습니다.');
+                    return;
+                }
+            } else {
+                if (currentUser) {
+                    usersMap[currentUser.uid] = { ...myProfile };
+                }
+                // 연결된 모든 친구에게 내 변경된 프로필 실시간 브로드캐스트
+                Object.values(peerConnections).forEach(conn => {
+                    if (conn && conn.open) {
+                        conn.send({ type: 'profile', profile: myProfile });
+                    }
+                });
+                renderSidebar();
             }
+
+            closeModal('profile-modal');
+            showToast('프로필이 저장되었습니다.');
         }
 
         function confirmDeleteFriend() {
@@ -1611,7 +1915,15 @@
             const friend = getFriendProfile(targetUid);
 
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', targetUid));
+                if (useFirebase) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'friends', targetUid));
+                } else {
+                    delete myFriendsMap[targetUid];
+                    if (peerConnections[targetUid]) {
+                        peerConnections[targetUid].close();
+                        delete peerConnections[targetUid];
+                    }
+                }
                 closeModal('confirm-modal');
                 closeChatRoom();
                 showToast(`${friend.name}님이 친구 목록에서 삭제되었습니다.`);
@@ -1653,7 +1965,7 @@
         window.handleSaveProfile = handleSaveProfile;
         window.executeDeleteFriend = executeDeleteFriend;
         window.confirmSendChatImage = confirmSendChatImage;
-        window.openImageViewer = openImageViewer;
+        window.openImageViewerById = openImageViewerById;
         window.openChatRoom = openChatRoom;
         window.toggleFavorite = toggleFavorite;
 
@@ -1678,7 +1990,7 @@
             }
         });
 
-        // --- 앱 초기화 ---
+        // --- 앱 초기화 (UI를 먼저 렌더링해 빈 화면 방지) ---
         window.addEventListener('DOMContentLoaded', () => {
             initEmojiPicker();
             switchTab('friends');
