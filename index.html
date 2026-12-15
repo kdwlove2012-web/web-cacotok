@@ -1962,11 +1962,7 @@
                     } else if (msg.isSticker) {
                         bubbleContent = `<div class="text-5xl leading-none py-1 select-none">${escapeHtml(msg.text)}</div>`;
                     } else {
-                        bubbleContent = `
-                            <div class="bubble-out ${isFirstInGroup ? 'has-tail' : ''} bg-[#FEE500] text-[#191919] text-[13.5px] leading-[1.45] px-3 py-2 rounded-xl shadow-2xs break-words whitespace-pre-wrap">
-                                ${escapeHtml(msg.text)}
-                            </div>
-                        `;
+                        bubbleContent = `<div class="bubble-out ${isFirstInGroup ? 'has-tail' : ''} w-fit bg-[#FEE500] text-[#191919] text-[13.5px] leading-[1.45] px-3 py-1.5 rounded-xl shadow-2xs break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</div>`;
                     }
 
                     html += `
@@ -1988,11 +1984,7 @@
                     } else if (msg.isSticker) {
                         bubbleContent = `<div class="text-5xl leading-none py-1 select-none">${escapeHtml(msg.text)}</div>`;
                     } else {
-                        bubbleContent = `
-                            <div class="bubble-in ${isFirstInGroup ? 'has-tail' : ''} bg-white text-[#191919] text-[13.5px] leading-[1.45] px-3 py-2 rounded-xl shadow-2xs break-words whitespace-pre-wrap">
-                                ${escapeHtml(msg.text)}
-                            </div>
-                        `;
+                        bubbleContent = `<div class="bubble-in ${isFirstInGroup ? 'has-tail' : ''} w-fit bg-white text-[#191919] text-[13.5px] leading-[1.45] px-3 py-1.5 rounded-xl shadow-2xs break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</div>`;
                     }
 
                     html += `
