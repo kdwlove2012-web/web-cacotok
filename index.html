@@ -3420,6 +3420,7 @@
 
             try {
                 await connectToPeer(targetUid, 4000).catch(() => {});
+                if (voiceState !== 'calling' || voicePeerUid !== targetUid) return;
                 const call = peer.call(targetUid, voiceLocalStream, {
                     metadata: { callerProfile: getOutgoingProfilePayload() }
                 });
@@ -3928,5 +3929,92 @@
             }, { passive: true });
         });
     </script>
+<script>
+// ===== 보이스톡 수정 패치 =====
+(function voicePatch() {
+    const ICE_CONFIG = {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' },
+            {
+                urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+                username: 'peerjs',
+                credential: 'peerjsp'
+            }
+        ],
+        sdpSemantics: 'unified-plan'
+    };
+    const applyIce = () => { if (peer) peer.options.config = ICE_CONFIG; };
+    window.addEventListener('DOMContentLoaded', applyIce);
+
+    // 같은 상대에게 연결을 중복 시도하지 않기
+    const originalConnect = window.connectToPeer;
+    const connecting = {};
+    window.connectToPeer = function (uid, timeoutMs) {
+        if (!connecting[uid]) {
+            connecting[uid] = originalConnect(uid, timeoutMs)
+                .finally(() => { delete connecting[uid]; });
+        }
+        return connecting[uid];
+    };
+
+    // 마이크 권한을 기다리는 중에 끊었으면 통화 중단
+    const originalGetMic = window.getMicrophoneStream;
+    window.getMicrophoneStream = async function () {
+        const uid = voicePeerUid;
+        const state = voiceState;
+        const stream = await originalGetMic();
+        if (voicePeerUid !== uid || voiceState !== state) {
+            stream.getTracks().forEach((t) => t.stop());
+            throw new Error('통화가 이미 종료됨');
+        }
+        return stream;
+    };
+
+    const originalStart = window.startVoiceCall;
+    window.startVoiceCall = function () {
+        applyIce();
+        return originalStart();
+    };
+
+    // 받기 버튼 중복 터치 방지
+    const originalAccept = window.acceptIncomingVoiceCall;
+    let accepting = false;
+    window.acceptIncomingVoiceCall = async function () {
+        if (accepting) return;
+        accepting = true;
+        applyIce();
+        try { await originalAccept(); }
+        finally { accepting = false; }
+    };
+
+    // 끊기/거절 신호는 연결이 닫혀 있으면 다시 연결해서 전달
+    function sendSignalLater(uid, action) {
+        if (!uid || (peerConnections[uid] && peerConnections[uid].open)) return;
+        window.connectToPeer(uid, 4000)
+            .then((conn) => sendPacket(conn, { type: 'call-signal', action }))
+            .catch(() => {});
+    }
+
+    // 종료 처리 중복 실행 방지
+    const originalEnd = window.endVoiceCall;
+    let ending = false;
+    window.endVoiceCall = function (notifyPeer = true, recordStatus = 'auto') {
+        if (ending) return;
+        ending = true;
+        const uid = voicePeerUid;
+        try { originalEnd(notifyPeer, recordStatus); }
+        finally { ending = false; }
+        if (notifyPeer) sendSignalLater(uid, 'end');
+    };
+
+    const originalReject = window.rejectIncomingVoiceCall;
+    window.rejectIncomingVoiceCall = function () {
+        const uid = voicePeerUid;
+        originalReject();
+        sendSignalLater(uid, 'reject');
+    };
+})();
+</script>
 </body>
 </html>
