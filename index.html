@@ -867,18 +867,6 @@
             <!-- 보이스톡 상대 음성 출력용 오디오 -->
             <audio id="remote-voice-audio" autoplay playsinline webkit-playsinline class="sr-only"></audio>
         </div>
-                <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
-                    <div id="voice-my-mic-bar" class="h-full bg-[#00E5CC] rounded-full transition-all duration-100" style="width: 4%;"></div>
-                </div>
-                <div id="voice-mic-select-wrap" class="hidden pt-1">
-                    <select id="voice-mic-select" onclick="event.stopPropagation()" onchange="switchVoiceMic(this.value)" class="w-full bg-[#1C2632] text-white text-[11px] rounded-lg px-2.5 py-1.5 border border-white/20 focus:outline-none">
-                    </select>
-                </div>
-            </div>
-
-            <!-- 보이스톡 상대 음성 출력용 오디오 (뷰포트 내부 배치로 모바일 브라우저 차단 방지) -->
-            <audio id="remote-voice-audio" autoplay playsinline webkit-playsinline class="w-1 h-1 opacity-10 pointer-events-none mt-1"></audio>
-        </div>
 
         <!-- 수신 중 버튼 (거절 / 받기) -->
         <div id="voice-incoming-actions" class="hidden flex items-center space-x-12 pb-3">
@@ -3148,105 +3136,6 @@
 
             return rawStream;
         }
-        }
-
-        function retryPlayRemoteAudio(fromUserGesture = false) {
-            const audio = document.getElementById('remote-voice-audio');
-            if (!audio) return;
-            audio.muted = false;
-            audio.volume = voiceLowVolume ? 0.35 : 1.0;
-            if (!audio.srcObject) return;
-            const p = audio.play();
-            if (p && typeof p.then === 'function') {
-                p.then(() => {
-                    setVoiceAudioBlockedUI(false);
-                    if (fromUserGesture) showToast('상대방 소리가 켜졌습니다 🔊');
-                }).catch((err) => {
-                    if (err && err.name === 'AbortError') return;
-                    setVoiceAudioBlockedUI(true);
-                    if (fromUserGesture) showToast('기기 통화 볼륨을 높이고 한 번 더 눌러주세요 🔊');
-                });
-            }
-        }
-
-        async function getMicrophoneStream(deviceId = '') {
-            const preferredAudio = {
-                echoCancellation: true,
-                noiseSuppression: true,
-                autoGainControl: true
-            };
-            if (deviceId) preferredAudio.deviceId = { exact: deviceId };
-
-            let stream = null;
-            try {
-                stream = await navigator.mediaDevices.getUserMedia({ audio: preferredAudio, video: false });
-            } catch (e) {
-                // 일부 PC 마이크 드라이버에서 세부 제약이 실패하는 경우 기본 설정으로 폴백
-                const fallbackAudio = deviceId ? { deviceId: { exact: deviceId } } : true;
-                stream = await navigator.mediaDevices.getUserMedia({ audio: fallbackAudio, video: false });
-            }
-
-            if (stream) {
-                stream.getAudioTracks().forEach((t) => { t.enabled = true; });
-            }
-            return stream;
-        }
-
-        async function populateVoiceMicList() {
-            const wrap = document.getElementById('voice-mic-select-wrap');
-            const select = document.getElementById('voice-mic-select');
-            if (!wrap || !select || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-            try {
-                const devices = await navigator.mediaDevices.enumerateDevices();
-                const mics = devices.filter((d) => d.kind === 'audioinput');
-                if (mics.length === 0) {
-                    wrap.classList.add('hidden');
-                    return;
-                }
-                const currentTrack = voiceLocalStream?.getAudioTracks()[0];
-                const currentDeviceId = currentTrack?.getSettings?.().deviceId || voiceSelectedMicId;
-                select.innerHTML = mics.map((m, idx) => {
-                    const label = m.label || `마이크 ${idx + 1}`;
-                    const selected = m.deviceId === currentDeviceId ? 'selected' : '';
-                    return `<option value="${escapeHtml(m.deviceId)}" ${selected}>🎤 ${escapeHtml(label)}</option>`;
-                }).join('');
-                // PC에서는 현재 선택된 마이크를 항상 표시하고, 모바일은 마이크가 여러 개일 때 표시
-                if (!detectedDevice.isMobile || mics.length > 1) {
-                    wrap.classList.remove('hidden');
-                } else {
-                    wrap.classList.add('hidden');
-                }
-            } catch (e) {
-                wrap.classList.add('hidden');
-            }
-        }
-
-        async function switchVoiceMic(deviceId) {
-            if (!deviceId || voiceState === 'idle') return;
-            try {
-                const newStream = await getMicrophoneStream(deviceId);
-                const newTrack = newStream.getAudioTracks()[0];
-                if (!newTrack) return;
-                newTrack.enabled = !voiceMuted;
-                voiceSelectedMicId = deviceId;
-
-                const call = activeVoiceCall || incomingVoiceCall;
-                const pc = call?.peerConnection;
-                if (pc && typeof pc.getSenders === 'function') {
-                    const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'audio');
-                    if (sender && typeof sender.replaceTrack === 'function') {
-                        await sender.replaceTrack(newTrack);
-                    }
-                }
-                if (voiceLocalStream) {
-                    voiceLocalStream.getTracks().forEach((t) => t.stop());
-                }
-                voiceLocalStream = newStream;
-                showToast('마이크를 변경했습니다 🎤');
-            } catch (e) {
-                showToast('선택한 마이크를 사용할 수 없습니다.');
-            }
-        }
 
         function startVoiceRingtone(mode) {
             stopVoiceRingtone();
@@ -3304,67 +3193,6 @@
             }
         }
 
-        // WebRTC getStats()로 송·수신 음성 레벨을 실시간 모니터링 (모바일 오디오 세션 충돌 없음)
-        function startVoiceStatsMonitor(call) {
-            stopVoiceStatsMonitor();
-            const pc = call?.peerConnection;
-            if (!pc || typeof pc.getStats !== 'function') return;
-
-            let prevRxBytes = 0;
-            let prevTxBytes = 0;
-            let silentTxTicks = 0;
-            let activeTxDetected = false;
-
-            voiceStatsInterval = setInterval(async () => {
-                if (voiceState !== 'connected' || !call || !call.peerConnection) return;
-                try {
-                    const stats = await call.peerConnection.getStats();
-                    let rxLevel = 0;
-                    let txLevel = 0;
-                    let rxBytes = 0;
-                    let txBytes = 0;
-
-                    stats.forEach((report) => {
-                        if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
-                            rxBytes = report.bytesReceived || 0;
-                            if (typeof report.audioLevel === 'number') rxLevel = Math.max(rxLevel, report.audioLevel);
-                        } else if (report.type === 'track' && report.remoteSource && report.kind === 'audio') {
-                            if (typeof report.audioLevel === 'number') rxLevel = Math.max(rxLevel, report.audioLevel);
-                        } else if (report.type === 'media-source' && report.kind === 'audio') {
-                            if (typeof report.audioLevel === 'number') txLevel = Math.max(txLevel, report.audioLevel);
-                        } else if (report.type === 'outbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
-                            txBytes = report.bytesSent || 0;
-                        }
-                    });
-
-                    const rxDelta = rxBytes - prevRxBytes;
-                    const txDelta = txBytes - prevTxBytes;
-                    prevRxBytes = rxBytes;
-                    prevTxBytes = txBytes;
-
-                    // 상대방 음성 파형 갱신
-                    const barsWrap = document.getElementById('voice-wave-bars');
-                    if (barsWrap) {
-                        const effectiveRx = rxLevel > 0 ? Math.min(1, rxLevel * 3.2) : (rxDelta > 120 ? 0.22 : 0);
-                        const bars = barsWrap.querySelectorAll('span');
-                        bars.forEach((bar, idx) => {
-                            const w = idx === 2 ? 1.0 : (idx === 1 || idx === 3 ? 0.78 : 0.55);
-                            const h = Math.max(6, Math.min(26, Math.round(6 + effectiveRx * 24 * w)));
-                            bar.style.height = `${h}px`;
-                        });
-                    }
-
-                    // 내 마이크 입력 게이지 & 송신 상태 진단
-                    const localTrack = voiceLocalStream?.getAudioTracks()[0];
-                    const micBar = document.getElementById('voice-my-mic-bar');
-                    const txStatus = document.getElementById('voice-tx-status');
-                    const effectiveTx = voiceMuted ? 0 : (txLevel > 0 ? Math.min(1, txLevel * 3.5) : 0);
-
-                    if (micBar) {
-                        micBar.style.width = `${Math.max(4, Math.round(effectiveTx * 100))}%`;
-                    }
-
-                    if (txStatus) {
         // WebRTC getStats()로 상대방 음성 파형만 가볍게 갱신 (모바일 오디오 충돌 없음)
         function startVoiceStatsMonitor(call) {
             stopVoiceStatsMonitor();
