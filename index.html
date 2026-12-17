@@ -2111,7 +2111,16 @@
         // 6. 탭 전환 & 사이드바 렌더링
         // ==========================================
         function getAllChatPeerIds() {
-            return Object.keys(myFriendsMap);
+            const set = new Set(Object.keys(myFriendsMap));
+            const removed = myProfile.removed || [];
+            Object.values(roomsMap).forEach((room) => {
+                const people = room.participants || [];
+                if (!people.includes(myProfile.uid)) return;
+                people.forEach((p) => {
+                    if (p !== myProfile.uid && !removed.includes(p)) set.add(p);
+                });
+            });
+            return Array.from(set);
         }
 
         // 내 코드가 바뀌기 전의 대화방을 지금 친구와의 방 하나로 합치기
@@ -2995,6 +3004,7 @@
                 image: (profile && profile.image) || null,
                 ntfyTopic: (profile && profile.ntfyTopic) || usersMap[uid]?.ntfyTopic || ''
             };
+            myProfile.removed = (myProfile.removed || []).filter((id) => id !== uid);
             myFriendsMap[uid] = {
                 friendUid: uid,
                 favorite: false,
@@ -3065,6 +3075,7 @@
             const targetUid = activeFriendId;
             const friend = getFriendProfile(targetUid);
             delete myFriendsMap[targetUid];
+            myProfile.removed = [...new Set([...(myProfile.removed || []), targetUid])];
             const roomId = getRoomId(myProfile.uid, targetUid);
             delete roomsMap[roomId];
             allMessages = allMessages.filter((m) => m.roomId !== roomId);
