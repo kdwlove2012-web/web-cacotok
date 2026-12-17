@@ -3164,6 +3164,8 @@
             if (!pc || typeof pc.getStats !== 'function') return;
 
             let prevRxBytes = 0;
+            let silentSince = Date.now();
+            let micRetried = false;
 
             voiceStatsInterval = setInterval(async () => {
                 if (voiceState !== 'connected' || !call || !call.peerConnection) return;
@@ -3178,8 +3180,12 @@
                     const stats = await call.peerConnection.getStats();
                     let rxLevel = 0;
                     let rxBytes = 0;
+                    let txLevel = 0;
 
                     stats.forEach((report) => {
+                        if (report.type === 'media-source' && report.kind === 'audio') {
+                            txLevel = report.audioLevel || 0;
+                        }
                         if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
                             rxBytes = report.bytesReceived || 0;
                             if (typeof report.audioLevel === 'number') {
@@ -3191,6 +3197,22 @@
                             }
                         }
                     });
+
+                    // 통화 화면에 내 마이크 / 받는 소리 크기 표시
+                    const statusEl = document.getElementById('voice-call-status');
+                    if (statusEl && voiceState === 'connected') {
+                        const percent = (v) => Math.min(100, Math.round(v * 300));
+                        statusEl.textContent = voiceMuted
+                            ? `내 마이크 음소거 중 · 받는 소리 ${percent(rxLevel)}%`
+                            : `내 마이크 ${percent(txLevel)}% · 받는 소리 ${percent(rxLevel)}%`;
+                    }
+
+                    // 마이크가 5초 동안 완전 무음이면 한 번 다시 잡기
+                    if (txLevel > 0.001 || voiceMuted) silentSince = Date.now();
+                    if (!micRetried && Date.now() - silentSince > 5000) {
+                        micRetried = true;
+                        recoverMicrophone(call, voiceSession);
+                    }
 
                     const rxDelta = rxBytes - prevRxBytes;
                     prevRxBytes = rxBytes;
@@ -3329,6 +3351,25 @@
             if (voiceState === 'idle') return;
             voiceMinimized = false;
             updateVoiceOverlayUI();
+        }
+
+        // ---------- 무음 마이크 복구 ----------
+        async function recoverMicrophone(call, session) {
+            const sender = call.peerConnection?.getSenders().find((s) => s.track?.kind === 'audio');
+            if (!sender) return;
+            try {
+                cleanupMicStreams();
+                const stream = await getMicrophoneStream(session);
+                if (!stream) return;
+                const track = stream.getAudioTracks()[0];
+                // 잡음 제거가 목소리까지 지우는 기기를 위해 끄고 다시 시도
+                await track.applyConstraints({ noiseSuppression: false }).catch(() => {});
+                track.enabled = !voiceMuted;
+                await sender.replaceTrack(track);
+                showToast('마이크 소리가 없어서 다시 연결했어요. 계속 0%면 기기의 마이크 음소거를 확인해 주세요.');
+            } catch (e) {
+                showToast('마이크를 다시 연결하지 못했어요. 기기의 마이크 설정을 확인해 주세요.');
+            }
         }
 
         // ---------- 신호 보내기 ----------
