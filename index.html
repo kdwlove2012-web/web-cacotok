@@ -119,6 +119,33 @@
         .typing-dot:nth-child(1) { animation-delay: -0.3s; }
         .typing-dot:nth-child(2) { animation-delay: -0.15s; }
 
+        /* 보이스톡 통화 화면 링 펄스 & 음성 파형 애니메이션 */
+        @keyframes voice-ring-pulse {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            70% { transform: scale(1.22); opacity: 0; }
+            100% { transform: scale(1.25); opacity: 0; }
+        }
+        .voice-pulse-ring {
+            animation: voice-ring-pulse 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+        .voice-call-card {
+            background: #FFFFFF;
+            border-radius: 11px;
+            padding: 10px 15px 10px 12px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+            display: inline-flex;
+            align-items: center;
+            gap: 11px;
+            cursor: pointer;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .voice-call-card:hover {
+            background: #F9FAFB;
+        }
+        .voice-call-card:active {
+            transform: scale(0.98);
+        }
+
         /* 안전 영역 패딩 (아이폰 노치/홈바) */
         .pb-safe {
             padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
@@ -370,6 +397,19 @@
         <!-- ========================================== -->
         <main id="chat-panel" class="flex flex-col bg-[#B2C7D9] overflow-hidden relative">
 
+            <!-- 보이스톡 최소화 상단 미니 바 (통화 중 채팅 보기 시 표시) -->
+            <div id="voice-mini-bar" class="hidden bg-[#00BFA5] text-white px-4 py-2 flex items-center justify-between text-xs shrink-0 z-30 shadow-sm">
+                <button type="button" onclick="restoreVoiceCallOverlay()" class="flex items-center space-x-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-white animate-pulse shrink-0"></span>
+                    <span id="voice-mini-label" class="font-bold truncate">보이스톡 통화 중</span>
+                    <span id="voice-mini-timer" class="font-mono text-white/95">0:00</span>
+                </button>
+                <div class="flex items-center space-x-1.5 shrink-0">
+                    <button type="button" onclick="toggleVoiceMute()" id="voice-mini-mute-btn" class="px-2 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-semibold">음소거</button>
+                    <button type="button" onclick="endVoiceCall(true)" class="px-2.5 py-1 rounded-lg bg-red-500 hover:bg-red-600 text-[11px] font-bold">종료</button>
+                </div>
+            </div>
+
             <!-- 채팅방 미선택 시 빈 화면 -->
             <div id="chat-empty-state" class="flex flex-col items-center justify-center h-full text-center p-8 bg-[#F8F9FA]">
                 <div class="w-20 h-20 squircle-lg bg-kakao-yellow flex items-center justify-center shadow-sm mb-4">
@@ -423,6 +463,11 @@
                         <button type="button" onclick="toggleChatSearch()" class="p-2 hover:bg-black/5 rounded-full transition" title="대화 내용 검색">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                 <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
+                            </svg>
+                        </button>
+                        <button type="button" onclick="startVoiceCall()" class="p-2 hover:bg-black/5 rounded-full transition" title="보이스톡 (음성통화)">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
                             </svg>
                         </button>
                         <button type="button" onclick="toggleFavoriteActiveFriend()" id="chat-fav-btn" class="p-2 hover:bg-black/5 rounded-full transition" title="즐겨찾기">
@@ -492,6 +537,11 @@
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 8a2 2 0 012-2h2.2l1.2-2h7.2l1.2 2H19a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
                                         <circle cx="12" cy="13" r="3.5"/>
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="startVoiceCall()" class="p-1.5 hover:text-[#00BFA5] hover:bg-gray-100 rounded-lg transition" title="보이스톡 걸기">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
                                     </svg>
                                 </button>
                                 <button type="button" onclick="sendQuickPromise()" class="p-1.5 hover:text-[#191919] hover:bg-gray-100 rounded-lg transition" title="약속 잡기">
@@ -570,6 +620,14 @@
                                 </svg>
                             </div>
                             <span class="text-[11px] font-medium text-gray-700">카메라</span>
+                        </button>
+                        <button type="button" onclick="closeMobileAttachDrawer(); startVoiceCall();" class="flex flex-col items-center gap-1.5">
+                            <div class="w-11 h-11 rounded-2xl bg-[#00C4B4]/15 text-[#00BFA5] flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-medium text-gray-700">보이스톡</span>
                         </button>
                         <button type="button" onclick="closeMobileAttachDrawer(); toggleEmojiPicker();" class="flex flex-col items-center gap-1.5">
                             <div class="w-11 h-11 rounded-2xl bg-[#FEE500]/45 text-[#3A1D1D] flex items-center justify-center">
@@ -768,6 +826,100 @@
     </div>
 
     <!-- ========================================== -->
+    <!-- 모달 8: 보이스톡 (음성통화) 오버레이         -->
+    <!-- ========================================== -->
+    <div id="voice-call-modal" onclick="if (voiceAudioBlocked) retryPlayRemoteAudio(true)" class="hidden fixed inset-0 bg-gradient-to-b from-[#25323F] via-[#1C2632] to-[#131922] backdrop-blur-md z-[65] flex flex-col items-center justify-between py-10 px-6 text-white">
+        <!-- 상단 상태 배지 & 최소화 버튼 -->
+        <div class="w-full max-w-[340px] flex items-center justify-between">
+            <div class="flex items-center space-x-2 bg-white/10 px-3 py-1.5 rounded-full">
+                <span id="voice-conn-dot" class="w-2 h-2 rounded-full bg-[#00C4B4] animate-pulse"></span>
+                <span id="voice-conn-badge" class="text-[11px] font-semibold text-white/90">보이스톡</span>
+            </div>
+            <button type="button" id="voice-minimize-btn" onclick="event.stopPropagation(); minimizeVoiceCallOverlay()" class="hidden px-3 py-1.5 bg-white/15 hover:bg-white/25 rounded-full text-xs font-semibold transition">
+                채팅 보기
+            </button>
+        </div>
+
+        <!-- 중앙 프로필 + 펄스 링 + 실시간 음성 파형 + 마이크/오디오 진단 -->
+        <div class="flex flex-col items-center text-center w-full max-w-[320px]">
+            <div class="relative flex items-center justify-center mb-5">
+                <div id="voice-pulse-ring-1" class="hidden absolute w-28 h-28 rounded-[26px] border-2 border-[#00C4B4]/70 voice-pulse-ring"></div>
+                <div id="voice-call-avatar" class="relative z-10 ring-4 ring-white/15 squircle-lg overflow-hidden shadow-2xl"></div>
+            </div>
+            <h3 id="voice-call-name" class="text-[22px] font-bold tracking-tight mb-1">친구</h3>
+            <p id="voice-call-status" class="text-xs text-white/75">보이스톡 연결 중...</p>
+            <p id="voice-call-timer" class="hidden text-xl font-mono font-semibold text-[#00E5CC] mt-2 tracking-wider">0:00</p>
+
+            <!-- 실시간 송·수신 음성 파형 표시 -->
+            <div id="voice-wave-bars" class="hidden items-center justify-center gap-1.5 h-8 mt-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#00E5CC] transition-all duration-150"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[#00E5CC] transition-all duration-150"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[#00E5CC] transition-all duration-150"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[#00E5CC] transition-all duration-150"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[#00E5CC] transition-all duration-150"></span>
+            </div>
+
+            <!-- 모바일 브라우저 자동재생 차단 시 1탭으로 즉시 소리 켜기 버튼 -->
+            <button type="button" id="voice-unlock-audio-btn" onclick="event.stopPropagation(); retryPlayRemoteAudio(true)" class="hidden mt-3 px-4 py-2 bg-[#FEE500] hover:bg-[#FADA0A] text-[#3A1D1D] text-xs font-bold rounded-full shadow-lg animate-bounce">
+                🔊 상대방 소리 켜기 (터치)
+            </button>
+
+            <!-- 보이스톡 상대 음성 출력용 오디오 (display:none 대신 1x1 투명으로 유지해 모바일 차단 방지) -->
+            <audio id="remote-voice-audio" autoplay playsinline webkit-playsinline style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;"></audio>
+        </div>
+
+        <!-- 수신 중 버튼 (거절 / 받기) -->
+        <div id="voice-incoming-actions" class="hidden flex items-center space-x-12 pb-3">
+            <button type="button" onclick="event.stopPropagation(); rejectIncomingVoiceCall()" class="flex flex-col items-center space-y-2">
+                <div class="w-16 h-16 rounded-full bg-[#FF4D4F] hover:bg-red-600 flex items-center justify-center shadow-lg transition">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </div>
+                <span class="text-xs font-medium text-white/85">거절</span>
+            </button>
+            <button type="button" onclick="event.stopPropagation(); acceptIncomingVoiceCall()" class="flex flex-col items-center space-y-2">
+                <div class="w-16 h-16 rounded-full bg-[#00C4B4] hover:bg-[#00AD9F] flex items-center justify-center shadow-lg transition">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                    </svg>
+                </div>
+                <span class="text-xs font-medium text-white/85">받기</span>
+            </button>
+        </div>
+
+        <!-- 발신/통화 중 버튼 (음소거 / 종료 / 스피커 볼륨) -->
+        <div id="voice-active-actions" class="hidden flex items-center space-x-8 pb-3">
+            <button type="button" onclick="event.stopPropagation(); toggleVoiceMute()" class="flex flex-col items-center space-y-2">
+                <div id="voice-mute-circle" class="w-14 h-14 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
+                    </svg>
+                </div>
+                <span id="voice-mute-text" class="text-xs text-white/85">음소거</span>
+            </button>
+            <button type="button" onclick="event.stopPropagation(); endVoiceCall(true)" class="flex flex-col items-center space-y-2">
+                <div class="w-16 h-16 rounded-full bg-[#FF4D4F] hover:bg-red-600 flex items-center justify-center shadow-lg transition">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </div>
+                <span class="text-xs font-medium text-white/85">통화 종료</span>
+            </button>
+            <button type="button" onclick="event.stopPropagation(); toggleVoiceVolume()" class="flex flex-col items-center space-y-2">
+                <div id="voice-vol-circle" class="w-14 h-14 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                    </svg>
+                </div>
+                <span id="voice-vol-text" class="text-xs text-white/85">볼륨 크게</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
     <!-- 모달 9: 실제 폰 알림 & 백그라운드 푸시 설정 -->
     <!-- ========================================== -->
     <div id="phone-notif-modal" class="hidden fixed inset-0 bg-black/50 z-[68] flex items-center justify-center p-4">
@@ -848,9 +1000,29 @@
         let peerReady = false;
         let peerStatusText = '연결 중...';
         let peerConnections = {};       // peerUid -> DataConnection
+        let pendingConnectResolvers = {};
         let pendingProfileResolvers = {};
         let handledRequestIds = new Set();
 
+        // 보이스톡 상태
+        let activeVoiceCall = null;
+        let incomingVoiceCall = null;
+        let voiceLocalStream = null;
+        let voiceRawMicStream = null;
+        let voicePeerUid = null;
+        let voiceState = 'idle'; // 'idle' | 'calling' | 'incoming' | 'connected'
+        let voiceMuted = false;
+        let voiceLowVolume = false;
+        let voiceStartTime = 0;
+        let voiceTimerInterval = null;
+        let voiceMinimized = false;
+        let voiceRingInterval = null;
+        let voiceTimeoutTimer = null;
+        let voiceStatsInterval = null;
+        let voiceStreamAttached = false;
+        let voiceMicSystemMuted = false;
+        let voiceAudioBlocked = false;
+        const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
         let webcamStream = null;
         let webcamTargetMode = 'chat';
         let currentTab = 'friends';
@@ -1066,20 +1238,7 @@
             } catch (e) {}
         }
 
-        // 7일이 지난 채팅 기록 삭제 (친구 목록은 유지)
-        const MESSAGE_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
-        function pruneOldMessages() {
-            const limit = Date.now() - MESSAGE_KEEP_MS;
-            const before = allMessages.length;
-            allMessages = allMessages.filter((m) => (m.createdAt || 0) >= limit);
-            Object.values(roomsMap).forEach((room) => {
-                if ((room.updatedAt || 0) < limit) room.lastMessage = '';
-            });
-            return before !== allMessages.length;
-        }
-
         function saveLocalState() {
-            pruneOldMessages();
             try {
                 localStorage.setItem(ACTIVE_STATE_KEY, JSON.stringify({
                     myProfile,
@@ -1168,8 +1327,15 @@
             return msg.text || '';
         }
 
-        function renderVoiceBubbleHTML() {
-            return '<div class="bg-white rounded-xl px-3 py-2 text-[13px] text-gray-500">지난 통화 기록</div>';
+        function renderVoiceBubbleHTML(callInfo) {
+            const isDim = callInfo.status === 'canceled' || callInfo.status === 'missed';
+            const ringColor = isDim ? 'border-[#9CA3AF] text-[#9CA3AF]' : 'border-[#00C4B4] text-[#00C4B4]';
+            let label = '보이스톡 해요.';
+            if (callInfo.status === 'ended') label = formatCallBubbleDuration(callInfo.durationSec);
+            else if (callInfo.status === 'canceled') label = '취소';
+            else if (callInfo.status === 'missed') label = '응답 없음';
+
+            return `<div onclick="startVoiceCall()" class="voice-call-card" title="클릭하여 보이스톡 걸기"><div class="w-9 h-9 rounded-full border-2 ${ringColor} flex items-center justify-center shrink-0"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/></svg></div><span class="text-[13.5px] font-medium text-[#191919] whitespace-nowrap">${escapeHtml(label)}</span></div>`;
         }
 
         function copyTextToClipboard(text, successMsg) {
@@ -1343,35 +1509,6 @@
             inAppNotifTimer = setTimeout(() => banner.classList.add('hidden'), 3600);
         }
 
-        // 채팅을 확인하면 그 친구의 알림을 모두 지움
-        const pageNotifications = new Map(); // peerUid -> Notification (서비스 워커가 없을 때)
-        async function clearNotifications(peerUid) {
-            if (!peerUid) return;
-            if (inAppNotifPeerUid === peerUid) {
-                document.getElementById('in-app-notif-banner')?.classList.add('hidden');
-            }
-            updateDocumentTitleBadge();
-            pageNotifications.get(peerUid)?.close();
-            pageNotifications.delete(peerUid);
-            try {
-                const reg = swRegistration || await navigator.serviceWorker?.getRegistration('./');
-                const list = await reg?.getNotifications({ tag: `web-kakao-${peerUid}` });
-                list?.forEach((n) => n.close());
-            } catch (e) {}
-        }
-
-        async function clearAllNotifications() {
-            if (document.hidden) return;
-            document.getElementById('in-app-notif-banner')?.classList.add('hidden');
-            pageNotifications.forEach((n) => n.close());
-            pageNotifications.clear();
-            try {
-                const reg = swRegistration || await navigator.serviceWorker?.getRegistration('./');
-                const list = await reg?.getNotifications();
-                list?.forEach((n) => n.close());
-            } catch (e) {}
-        }
-
         function handleInAppNotifClick() {
             const banner = document.getElementById('in-app-notif-banner');
             if (banner) banner.classList.add('hidden');
@@ -1537,14 +1674,12 @@
                 }
                 if (reg && typeof reg.showNotification === 'function') {
                     await reg.showNotification(senderName || '웹 카톡', options);
-                    if (!document.hidden && activeFriendId === peerUid) clearNotifications(peerUid);
                     return true;
                 }
             } catch (e) {}
 
             try {
                 const notif = new Notification(senderName || '웹 카톡', options);
-                pageNotifications.set(peerUid, notif);
                 notif.onclick = () => {
                     try { window.focus(); } catch (e) {}
                     notif.close();
@@ -1754,6 +1889,17 @@
             });
         }
 
+        function flushUnsentQueue(peerUid) {
+            const queue = unsentQueues[peerUid];
+            const conn = peerConnections[peerUid];
+            if (!queue || !queue.length || !conn || !conn.open) return;
+            const senderProfile = getOutgoingProfilePayload();
+            while (queue.length > 0) {
+                const msg = queue.shift();
+                sendPacket(conn, { type: 'message', message: msg, senderProfile });
+            }
+        }
+
         function sendReadReceipt(peerUid, readAt) {
             const conn = peerConnections[peerUid];
             if (conn && conn.open) {
@@ -1793,318 +1939,274 @@
             }
         }
 
-        // ---------- 연결 (PeerJS) ----------
-        const openConns = new Set();    // 열려 있는 모든 연결
-        const connectingPeers = {};     // uid -> 진행 중인 연결 Promise
-        let peerRetryTimer = null;
-        let netTimersStarted = false;
+        function setupDataConnection(conn) {
+            const remoteUid = conn.peer;
 
-        // 보낼 편지함: 상대가 받았다고 답할 때까지 저장해 두고 다시 보냄
-        const OUTBOX_KEY = () => ACTIVE_STATE_KEY + '_outbox';
+            const onOpen = () => {
+                peerConnections[remoteUid] = conn;
+                sendPacket(conn, { type: 'profile', profile: getOutgoingProfilePayload() });
+                flushUnsentQueue(remoteUid);
 
-        function saveOutbox() {
-            try { localStorage.setItem(OUTBOX_KEY(), JSON.stringify(unsentQueues)); } catch (e) {}
-        }
+                if (activeFriendId === remoteUid && !document.hidden) {
+                    sendPresenceState(remoteUid, true);
+                    sendReadReceipt(remoteUid, Date.now());
+                }
 
-        function loadOutbox() {
-            try { unsentQueues = JSON.parse(localStorage.getItem(OUTBOX_KEY())) || {}; } catch (e) { unsentQueues = {}; }
-        }
-
-        function queuePacket(uid, id, packet) {
-            (unsentQueues[uid] = unsentQueues[uid] || []).push({ id, packet });
-            saveOutbox();
-            connectToPeer(uid, 8000).then(() => flushUnsentQueue(uid)).catch(() => {});
-        }
-
-        function removeFromOutbox(uid, id) {
-            if (!unsentQueues[uid]) return;
-            unsentQueues[uid] = unsentQueues[uid].filter((item) => item.id !== id);
-            if (!unsentQueues[uid].length) delete unsentQueues[uid];
-            saveOutbox();
-        }
-
-        function flushUnsentQueue(uid) {
-            const conn = peerConnections[uid];
-            if (!conn || !conn.open) return;
-            (unsentQueues[uid] || []).forEach((item) => {
-                sendPacket(conn, { ...item.packet, senderProfile: getOutgoingProfilePayload() });
-            });
-        }
-
-        function saveRemoteProfile(uid, p) {
-            if (!p) return;
-            usersMap[uid] = {
-                uid,
-                name: p.name || uid,
-                status: p.status || '',
-                image: p.image || null,
-                ntfyTopic: p.ntfyTopic !== undefined ? p.ntfyTopic : (usersMap[uid]?.ntfyTopic || '')
+                if (pendingConnectResolvers[remoteUid]) {
+                    const { resolve, timer } = pendingConnectResolvers[remoteUid];
+                    clearTimeout(timer);
+                    delete pendingConnectResolvers[remoteUid];
+                    resolve(conn);
+                }
             };
-            saveLocalState();
-            if (pendingProfileResolvers[uid]) {
-                const { resolve, timer } = pendingProfileResolvers[uid];
-                clearTimeout(timer);
-                delete pendingProfileResolvers[uid];
-                resolve(usersMap[uid]);
-            }
-        }
 
-        function refreshPeerUI(uid) {
-            if (activeFriendId === uid) {
-                updateActiveChatHeader();
-                renderMessages();
-            }
-            renderSidebar();
-        }
+            if (conn.open) onOpen();
+            else conn.on('open', onOpen);
 
-        // ---------- 받은 데이터 처리 ----------
-        const packetHandlers = {
-            ping(uid, data, conn) { sendPacket(conn, { type: 'pong' }); },
-            pong() {},
-            ack(uid, data) { removeFromOutbox(uid, data.id); },
-            profile(uid, data) {
-                saveRemoteProfile(uid, data.profile);
-                refreshPeerUI(uid);
-            },
-            'friend-request'(uid, data, conn) {
-                saveRemoteProfile(uid, data.profile);
-                sendPacket(conn, { type: 'ack', id: data.requestId });
-                renderSidebar();
-                if (!myFriendsMap[uid] && !handledRequestIds.has(data.requestId)) {
-                    handledRequestIds.add(data.requestId);
-                    openFriendConfirmModal(uid, usersMap[uid], true, false);
-                }
-            },
-            message(uid, data, conn) {
-                const msg = data.message;
-                if (!msg || !msg.id) return;
-                sendPacket(conn, { type: 'ack', id: msg.id });
-                saveRemoteProfile(uid, data.senderProfile);
-                if (allMessages.some((m) => m.id === msg.id && m.senderId === uid)) return;
-                if (peerTypingMap[uid]) {
-                    clearTimeout(peerTypingMap[uid].timer);
-                    peerTypingMap[uid].active = false;
-                }
+            conn.on('data', (data) => {
+                if (!data || typeof data !== 'object') return;
 
-                const roomId = getRoomId(myProfile.uid, uid);
-                const createdAt = msg.createdAt || Date.now();
-                allMessages.push({
-                    id: msg.id,
-                    roomId,
-                    senderId: uid,
-                    text: msg.text || '',
-                    isSticker: Boolean(msg.isSticker),
-                    image: msg.image || null,
-                    callInfo: msg.callInfo || null,
-                    createdAt,
-                    receivedAt: Date.now()
-                });
-                const previewText = getMessagePreviewText(msg);
-                roomsMap[roomId] = {
-                    roomId,
-                    participants: [myProfile.uid, uid].sort(),
-                    lastMessage: previewText,
-                    lastSenderId: uid,
-                    updatedAt: createdAt
-                };
-                if (activeFriendId === uid && !document.hidden) {
-                    const now = Date.now();
-                    if (myFriendsMap[uid]) myFriendsMap[uid].lastReadAt = now;
-                    sendReadReceipt(uid, now);
-                }
-                saveLocalState();
-                refreshPeerUI(uid);
-                const sender = getFriendProfile(uid);
-                triggerIncomingMessageAlert(uid, sender.name, previewText, sender.image, false);
-            },
-            read(uid, data) {
-                const ts = Number(data.readAt || Date.now());
-                if (ts > (peerReadAtMap[uid] || 0)) {
-                    peerReadAtMap[uid] = ts;
+                if (data.type === 'profile' && data.profile) {
+                    const p = data.profile;
+                    usersMap[remoteUid] = {
+                        uid: remoteUid,
+                        name: p.name || remoteUid,
+                        status: p.status || '',
+                        image: p.image || null,
+                        ntfyTopic: p.ntfyTopic !== undefined ? p.ntfyTopic : (usersMap[remoteUid]?.ntfyTopic || '')
+                    };
                     saveLocalState();
-                    if (activeFriendId === uid) renderMessages();
+                    if (pendingProfileResolvers[remoteUid]) {
+                        const { resolve, timer } = pendingProfileResolvers[remoteUid];
+                        clearTimeout(timer);
+                        delete pendingProfileResolvers[remoteUid];
+                        resolve(usersMap[remoteUid]);
+                    }
+                    updateActiveChatHeader();
+                    renderSidebar();
+                } else if (data.type === 'friend-request' && data.profile) {
+                    const reqId = data.requestId || `${remoteUid}_req`;
+                    const p = data.profile;
+                    usersMap[remoteUid] = {
+                        uid: remoteUid,
+                        name: p.name || remoteUid,
+                        status: p.status || '',
+                        image: p.image || null,
+                        ntfyTopic: p.ntfyTopic !== undefined ? p.ntfyTopic : (usersMap[remoteUid]?.ntfyTopic || '')
+                    };
+                    saveLocalState();
+                    renderSidebar();
+
+                    if (!myFriendsMap[remoteUid] && !handledRequestIds.has(reqId)) {
+                        handledRequestIds.add(reqId);
+                        openFriendConfirmModal(remoteUid, usersMap[remoteUid], true, false);
+                    }
+                } else if (data.type === 'message' && data.message) {
+                    const msg = data.message;
+                    if (data.senderProfile) {
+                        usersMap[remoteUid] = {
+                            uid: remoteUid,
+                            name: data.senderProfile.name || remoteUid,
+                            status: data.senderProfile.status || '',
+                            image: data.senderProfile.image || null,
+                            ntfyTopic: data.senderProfile.ntfyTopic !== undefined ? data.senderProfile.ntfyTopic : (usersMap[remoteUid]?.ntfyTopic || '')
+                        };
+                    }
+                    // 상대가 메시지를 보냈으므로 입력 중 해제
+                    if (peerTypingMap[remoteUid]) {
+                        clearTimeout(peerTypingMap[remoteUid].timer);
+                        peerTypingMap[remoteUid].active = false;
+                    }
+
+                    const roomId = getRoomId(myProfile.uid, remoteUid);
+                    const exists = allMessages.some((m) => m.id === msg.id);
+                    if (!exists) {
+                        allMessages.push({
+                            id: msg.id || `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                            roomId,
+                            senderId: remoteUid,
+                            text: msg.text || '',
+                            isSticker: Boolean(msg.isSticker),
+                            image: msg.image || null,
+                            callInfo: msg.callInfo || null,
+                            createdAt: msg.createdAt || Date.now()
+                        });
+                    }
+
+                    const previewText = getMessagePreviewText(msg);
+                    roomsMap[roomId] = {
+                        roomId,
+                        participants: [myProfile.uid, remoteUid].sort(),
+                        lastMessage: previewText,
+                        lastSenderId: remoteUid,
+                        updatedAt: msg.createdAt || Date.now()
+                    };
+
+                    if (activeFriendId === remoteUid && !document.hidden) {
+                        const now = Date.now();
+                        if (myFriendsMap[remoteUid]) myFriendsMap[remoteUid].lastReadAt = now;
+                        sendReadReceipt(remoteUid, now);
+                        renderMessages();
+                    }
+
+                    saveLocalState();
+                    updateActiveChatHeader();
+                    renderSidebar();
+
+                    const senderInfo = getFriendProfile(remoteUid);
+                    triggerIncomingMessageAlert(remoteUid, senderInfo.name, previewText, senderInfo.image, false);
+                } else if (data.type === 'read') {
+                    const ts = Number(data.readAt || Date.now());
+                    if (!peerReadAtMap[remoteUid] || ts > peerReadAtMap[remoteUid]) {
+                        peerReadAtMap[remoteUid] = ts;
+                        saveLocalState();
+                        if (activeFriendId === remoteUid) renderMessages();
+                    }
+                } else if (data.type === 'presence') {
+                    peerViewingMap[remoteUid] = Boolean(data.viewing);
+                    if (activeFriendId === remoteUid) updateActiveChatHeader();
+                } else if (data.type === 'typing') {
+                    if (!peerTypingMap[remoteUid]) peerTypingMap[remoteUid] = { active: false, timer: null };
+                    clearTimeout(peerTypingMap[remoteUid].timer);
+                    peerTypingMap[remoteUid].active = Boolean(data.isTyping);
+                    if (data.isTyping) {
+                        peerTypingMap[remoteUid].timer = setTimeout(() => {
+                            if (peerTypingMap[remoteUid]) peerTypingMap[remoteUid].active = false;
+                            if (activeFriendId === remoteUid) {
+                                updateActiveChatHeader();
+                                renderMessages();
+                            }
+                        }, 3500);
+                    }
+                    if (activeFriendId === remoteUid) {
+                        updateActiveChatHeader();
+                        renderMessages();
+                    }
+                } else if (data.type === 'call-signal') {
+                    handleIncomingCallSignal(remoteUid, data);
                 }
-            },
-            presence(uid, data) {
-                peerViewingMap[uid] = Boolean(data.viewing);
-                if (activeFriendId === uid) updateActiveChatHeader();
-            },
-            typing(uid, data) {
-                const state = peerTypingMap[uid] || (peerTypingMap[uid] = { active: false, timer: null });
-                clearTimeout(state.timer);
-                state.active = Boolean(data.isTyping);
-                const redraw = () => {
-                    if (activeFriendId !== uid) return;
+            });
+
+            conn.on('close', () => {
+                if (peerConnections[remoteUid] === conn) delete peerConnections[remoteUid];
+                peerViewingMap[remoteUid] = false;
+                if (peerTypingMap[remoteUid]) {
+                    clearTimeout(peerTypingMap[remoteUid].timer);
+                    peerTypingMap[remoteUid].active = false;
+                }
+                if (activeFriendId === remoteUid) {
                     updateActiveChatHeader();
                     renderMessages();
-                };
-                if (state.active) state.timer = setTimeout(() => { state.active = false; redraw(); }, 3500);
-                redraw();
-            }
-        };
-
-        function dropConnection(conn) {
-            const uid = conn.peer;
-            openConns.delete(conn);
-            if (peerConnections[uid] !== conn) return;
-            delete peerConnections[uid];
-            const other = [...openConns].find((c) => c.peer === uid && c.open);
-            if (other) {
-                peerConnections[uid] = other;
-                return;
-            }
-            peerViewingMap[uid] = false;
-            if (peerTypingMap[uid]) {
-                clearTimeout(peerTypingMap[uid].timer);
-                peerTypingMap[uid].active = false;
-            }
-            refreshPeerUI(uid);
-        }
-
-        function setupDataConnection(conn) {
-            const uid = conn.peer;
-            const onOpen = () => {
-                openConns.add(conn);
-                peerConnections[uid] = conn;
-                sendPacket(conn, { type: 'profile', profile: getOutgoingProfilePayload() });
-                flushUnsentQueue(uid);
-                if (activeFriendId === uid && !document.hidden) {
-                    sendPresenceState(uid, true);
-                    sendReadReceipt(uid, Date.now());
-                }
-                refreshPeerUI(uid);
-            };
-            conn.on('open', onOpen);
-            conn.on('data', (data) => {
-                conn.waitingSince = 0;
-                if (data && Object.prototype.hasOwnProperty.call(packetHandlers, data.type)) {
-                    packetHandlers[data.type](uid, data, conn);
                 }
             });
-            conn.on('close', () => dropConnection(conn));
-            conn.on('error', () => dropConnection(conn));
-        }
 
-        function connectToPeer(targetUid, timeoutMs = 8000) {
-            if (!targetUid || targetUid === myProfile.uid) return Promise.reject(new Error('잘못된 대상'));
-            const existing = peerConnections[targetUid];
-            if (existing && existing.open) return Promise.resolve(existing);
-            if (!peer || peer.destroyed || !peer.open || isCanvasPreviewEnv()) return Promise.reject(new Error('오프라인'));
-            if (connectingPeers[targetUid]) return connectingPeers[targetUid];
-
-            const promise = new Promise((resolve, reject) => {
-                const conn = peer.connect(targetUid, { reliable: true });
-                if (!conn) return reject(new Error('연결 실패'));
-                const timer = setTimeout(() => {
-                    conn.close();
-                    reject(new Error('연결 시간 초과'));
-                }, timeoutMs);
-                setupDataConnection(conn);
-                conn.on('open', () => { clearTimeout(timer); resolve(conn); });
-                conn.on('error', (e) => { clearTimeout(timer); reject(e); });
-            }).finally(() => { delete connectingPeers[targetUid]; });
-            connectingPeers[targetUid] = promise;
-            return promise;
-        }
-
-        function reconnectFriends() {
-            const targets = new Set([...Object.keys(myFriendsMap), ...Object.keys(unsentQueues)]);
-            targets.forEach((uid) => {
-                connectToPeer(uid).then(() => flushUnsentQueue(uid)).catch(() => {});
-            });
-        }
-
-        function startNetworkTimers() {
-            if (netTimersStarted) return;
-            netTimersStarted = true;
-            // 5초마다 살아 있는지 확인, 20초 동안 응답이 없으면 끊고 새로 연결
-            setInterval(() => {
-                openConns.forEach((conn) => {
-                    // 타이머가 늦어져도 괜찮게, '보낸 ping에 답이 없는 시간'으로 판단
-                    if (conn.waitingSince && Date.now() - conn.waitingSince > 20000) {
-                        dropConnection(conn);
-                        conn.close();
-                        return;
-                    }
-                    conn.waitingSince = conn.waitingSince || Date.now();
-                    sendPacket(conn, { type: 'ping' });
-                });
-            }, 5000);
-            setInterval(() => { if (!document.hidden) reconnectFriends(); }, 15000);
-            // 화면으로 돌아오면 바로 다시 연결
-            document.addEventListener('visibilitychange', () => {
-                if (document.hidden || !peer) return;
-                if (peer.destroyed) initRealtimeChat();
-                else if (peer.disconnected) peer.reconnect();
-                else {
-                    openConns.forEach((conn) => { conn.waitingSince = Date.now() - 14000; sendPacket(conn, { type: 'ping' }); });
-                    reconnectFriends();
+            conn.on('error', () => {
+                if (pendingConnectResolvers[remoteUid]) {
+                    const { reject, timer } = pendingConnectResolvers[remoteUid];
+                    clearTimeout(timer);
+                    delete pendingConnectResolvers[remoteUid];
+                    reject(new Error('연결 실패'));
                 }
             });
         }
 
-        function setPeerStatus(ready, text) {
-            peerReady = ready;
-            peerStatusText = text;
-            renderSidebar();
-        }
+        function connectToPeer(targetUid, timeoutMs = 4000) {
+            return new Promise((resolve, reject) => {
+                if (!targetUid || targetUid === myProfile.uid) return reject(new Error('잘못된 대상'));
+                const existing = peerConnections[targetUid];
+                if (existing && existing.open) return resolve(existing);
+                if (!peer || peer.destroyed || isCanvasPreviewEnv()) return reject(new Error('오프라인'));
 
-        // 친구 코드는 절대 바꾸지 않고, 실패하면 같은 코드로 다시 시도
-        function schedulePeerRestart(delay) {
-            clearTimeout(peerRetryTimer);
-            peerRetryTimer = setTimeout(initRealtimeChat, delay);
+                if (peer.disconnected) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+
+                try {
+                    const conn = peer.connect(targetUid, { reliable: true });
+                    const timer = setTimeout(() => {
+                        if (pendingConnectResolvers[targetUid]) {
+                            delete pendingConnectResolvers[targetUid];
+                            reject(new Error('연결 시간 초과'));
+                        }
+                    }, timeoutMs);
+                    pendingConnectResolvers[targetUid] = { resolve, reject, timer };
+                    setupDataConnection(conn);
+                } catch (e) {
+                    reject(e);
+                }
+            });
         }
 
         function initRealtimeChat() {
             if (isCanvasPreviewEnv() || typeof Peer === 'undefined') {
-                setPeerStatus(false, '미리보기 모드 (배포 시 실시간)');
+                peerReady = false;
+                peerStatusText = '미리보기 모드 (배포 시 실시간)';
+                renderSidebar();
                 return;
             }
-            clearTimeout(peerRetryTimer);
-            if (peer && !peer.destroyed) peer.destroy();
-            openConns.clear();
-            peerConnections = {};
-            loadOutbox();
-            startNetworkTimers();
 
-            const current = new Peer(myProfile.uid, {
-                debug: 0,
-                config: {
-                    iceServers: [
-                        { urls: 'stun:stun.l.google.com:19302' },
-                        { urls: 'stun:stun.cloudflare.com:3478' },
-                        {
-                            urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
-                            username: 'peerjs',
-                            credential: 'peerjsp'
+            try {
+                peer = new Peer(myProfile.uid, {
+                    debug: 0,
+                    config: {
+                        iceServers: [
+                            { urls: 'stun:stun.l.google.com:19302' },
+                            { urls: 'stun:stun1.l.google.com:19302' },
+                            { urls: 'stun:stun2.l.google.com:19302' },
+                            { urls: 'stun:stun3.l.google.com:19302' },
+                            { urls: 'stun:stun4.l.google.com:19302' },
+                            { urls: 'stun:stun.cloudflare.com:3478' }
+                        ]
+                    }
+                });
+
+                peer.on('open', (id) => {
+                    peerReady = true;
+                    peerStatusText = '실시간 연결됨';
+                    if (id !== myProfile.uid) {
+                        myProfile.uid = id;
+                        saveLocalState();
+                    }
+                    renderSidebar();
+                    // 저장된 친구들에게 자동 재연결 시도
+                    Object.keys(myFriendsMap).forEach((uid) => {
+                        connectToPeer(uid, 3500).catch(() => {});
+                    });
+                });
+
+                peer.on('connection', (conn) => {
+                    setupDataConnection(conn);
+                });
+
+                peer.on('call', (call) => {
+                    handleIncomingMediaCall(call);
+                });
+
+                peer.on('disconnected', () => {
+                    peerReady = false;
+                    peerStatusText = '재연결 중...';
+                    renderSidebar();
+                    setTimeout(() => {
+                        if (peer && peer.disconnected && !peer.destroyed) {
+                            try { peer.reconnect(); } catch (e) {}
                         }
-                    ]
-                }
-            });
-            peer = current;
+                    }, 2000);
+                });
 
-            current.on('open', () => {
-                setPeerStatus(true, '실시간 연결됨');
-                reconnectFriends();
-            });
-            current.on('connection', setupDataConnection);
-            current.on('disconnected', () => {
-                if (peer !== current) return;
-                setPeerStatus(false, '재연결 중...');
-                setTimeout(() => {
-                    if (peer === current && current.disconnected && !current.destroyed) current.reconnect();
-                }, 2000);
-            });
-            current.on('error', (err) => {
-                if (peer !== current) return;
-                if (err.type === 'unavailable-id') {
-                    setPeerStatus(false, '이전 접속 정리 중... 잠시만요');
-                    schedulePeerRestart(5000);
-                } else if (err.type !== 'peer-unavailable' && current.destroyed) {
-                    setPeerStatus(false, '재연결 중...');
-                    schedulePeerRestart(3000);
-                }
-            });
+                peer.on('error', (err) => {
+                    if (err && err.type === 'unavailable-id') {
+                        // 동일 ID 충돌 시 새 코드 발급
+                        myProfile.uid = generateShortId();
+                        saveLocalState();
+                        try { peer.destroy(); } catch (e) {}
+                        setTimeout(initRealtimeChat, 400);
+                    }
+                });
+            } catch (e) {
+                peerReady = false;
+                peerStatusText = '오프라인 모드';
+                renderSidebar();
+            }
         }
 
         // ==========================================
@@ -2112,38 +2214,14 @@
         // ==========================================
         function getAllChatPeerIds() {
             const set = new Set(Object.keys(myFriendsMap));
-            const removed = myProfile.removed || [];
             Object.values(roomsMap).forEach((room) => {
-                const people = room.participants || [];
-                if (!people.includes(myProfile.uid)) return;
-                people.forEach((p) => {
-                    if (p !== myProfile.uid && !removed.includes(p)) set.add(p);
-                });
+                if (Array.isArray(room.participants)) {
+                    room.participants.forEach((p) => {
+                        if (p !== myProfile.uid) set.add(p);
+                    });
+                }
             });
             return Array.from(set);
-        }
-
-        // 내 코드가 바뀌기 전의 대화방을 지금 친구와의 방 하나로 합치기
-        function mergeSplitRooms() {
-            Object.entries(roomsMap).forEach(([oldId, room]) => {
-                const people = room.participants || [];
-                if (people.includes(myProfile.uid)) return;
-                const friend = people.find((p) => myFriendsMap[p]);
-                const oldMe = people.find((p) => p !== friend);
-                if (!friend || !oldMe) return;
-                const newId = getRoomId(myProfile.uid, friend);
-                allMessages.forEach((m) => {
-                    if (m.roomId !== oldId) return;
-                    m.roomId = newId;
-                    if (m.senderId === oldMe) m.senderId = myProfile.uid;
-                });
-                if (!roomsMap[newId] || roomsMap[newId].updatedAt < room.updatedAt) {
-                    roomsMap[newId] = { ...room, roomId: newId, participants: [myProfile.uid, friend].sort() };
-                }
-                delete roomsMap[oldId];
-            });
-            allMessages.sort((a, b) => a.createdAt - b.createdAt);
-            saveLocalState();
         }
 
         function getUnreadCountForPeer(peerUid) {
@@ -2151,7 +2229,7 @@
             const roomId = getRoomId(myProfile.uid, peerUid);
             const lastRead = myFriendsMap[peerUid]?.lastReadAt || 0;
             return allMessages.filter((m) =>
-                m.roomId === roomId && m.senderId === peerUid && (m.receivedAt || m.createdAt || 0) > lastRead
+                m.roomId === roomId && m.senderId === peerUid && (m.createdAt || 0) > lastRead
             ).length;
         }
 
@@ -2501,7 +2579,6 @@
             renderMessages();
             renderSidebar();
             saveLocalState();
-            clearNotifications(peerUid);
 
             connectToPeer(peerUid, 3500).then(() => {
                 sendPresenceState(peerUid, true);
@@ -2765,8 +2842,18 @@
             renderMessages();
             renderSidebar();
 
-            // 상대가 받았다고 답할 때까지 편지함에 보관
-            queuePacket(targetUid, msgObj.id, { type: 'message', message: msgObj });
+            // P2P 실시간 전송 (끊겨 있으면 즉시 재연결 후 전송)
+            const conn = peerConnections[targetUid];
+            if (conn && conn.open) {
+                sendPacket(conn, { type: 'message', message: msgObj, senderProfile: getOutgoingProfilePayload() });
+            } else {
+                if (!unsentQueues[targetUid]) unsentQueues[targetUid] = [];
+                unsentQueues[targetUid].push(msgObj);
+                if (peer && peer.disconnected && !peer.destroyed) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+                connectToPeer(targetUid, 4000).catch(() => {});
+            }
 
             // 상대방이 현재 채팅방을 보고 있지 않고 백그라운드 폰 푸시(ntfy)를 켰다면 폰으로 즉시 푸시 발송
             const targetUser = usersMap[targetUid];
@@ -2916,6 +3003,707 @@
         }
 
         // ==========================================
+        // 9. 실시간 보이스톡 (PeerJS WebRTC 음성통화)
+        // ==========================================
+        function setVoiceAudioBlockedUI(blocked) {
+            voiceAudioBlocked = Boolean(blocked);
+            const btn = document.getElementById('voice-unlock-audio-btn');
+            if (btn) btn.classList.toggle('hidden', !voiceAudioBlocked);
+            const audio = document.getElementById('remote-voice-audio');
+            if (audio) {
+                audio.controls = voiceAudioBlocked;
+                if (voiceAudioBlocked) {
+                    audio.style.cssText = 'width:100%;height:36px;margin-top:12px;border-radius:8px;opacity:1;position:static;pointer-events:auto;';
+                } else {
+                    audio.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;';
+                }
+            }
+        }
+
+        // 버튼 터치/클릭 순간(동기 제스처 안)에서 <audio> 재생 잠금을 먼저 해제
+        function primeRemoteAudioElement() {
+            const audio = document.getElementById('remote-voice-audio');
+            if (!audio) return;
+            audio.muted = false;
+            audio.volume = voiceLowVolume ? 0.35 : 1.0;
+            if (!audio.srcObject) {
+                audio.src = SILENT_WAV_DATA_URI;
+                audio.loop = true;
+            }
+            try {
+                const p = audio.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (e) {}
+        }
+
+        function retryPlayRemoteAudio(fromUserGesture = false) {
+            const audio = document.getElementById('remote-voice-audio');
+            if (!audio) return;
+            audio.muted = false;
+            audio.volume = voiceLowVolume ? 0.35 : 1.0;
+            if (!audio.srcObject) return;
+            const p = audio.play();
+            if (p && typeof p.then === 'function') {
+                p.then(() => {
+                    setVoiceAudioBlockedUI(false);
+                    if (fromUserGesture) showToast('상대방 소리가 켜졌습니다 🔊');
+                }).catch((err) => {
+                    if (err && err.name === 'AbortError') return;
+                    setVoiceAudioBlockedUI(true);
+                    if (fromUserGesture) showToast('기기 통화 볼륨을 높이고 한 번 더 눌러주세요 🔊');
+                });
+            }
+        }
+
+        function cleanupMicStreams() {
+            if (voiceLocalStream) {
+                voiceLocalStream.getTracks().forEach((t) => t.stop());
+                voiceLocalStream = null;
+            }
+            if (voiceRawMicStream) {
+                voiceRawMicStream.getTracks().forEach((t) => t.stop());
+                voiceRawMicStream = null;
+            }
+        }
+
+        async function getMicrophoneStream() {
+            cleanupMicStreams();
+
+            let rawStream = null;
+            try {
+                rawStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    },
+                    video: false
+                });
+            } catch (e) {
+                rawStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            }
+
+            let track = rawStream.getAudioTracks()[0];
+
+            // 선택된 마이크가 시스템에서 음소거(muted=true) 상태면 다른 마이크 장치 자동 탐색
+            if (track && track.muted && navigator.mediaDevices.enumerateDevices) {
+                try {
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const currentId = track.getSettings?.().deviceId;
+                    const candidates = devices.filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== currentId);
+                    for (const dev of candidates) {
+                        try {
+                            const altStream = await navigator.mediaDevices.getUserMedia({
+                                audio: { deviceId: { exact: dev.deviceId }, echoCancellation: true },
+                                video: false
+                            });
+                            const altTrack = altStream.getAudioTracks()[0];
+                            if (altTrack && !altTrack.muted) {
+                                rawStream.getTracks().forEach((t) => t.stop());
+                                rawStream = altStream;
+                                track = altTrack;
+                                break;
+                            } else {
+                                altStream.getTracks().forEach((t) => t.stop());
+                            }
+                        } catch (err) {}
+                    }
+                } catch (e) {}
+            }
+
+            voiceMicSystemMuted = Boolean(track && track.muted);
+            if (track) {
+                track.enabled = true;
+                if (track.muted) {
+                    showToast('⚠️ 시스템 설정에서 마이크가 음소거되어 있습니다. 마이크를 켜주세요!');
+                }
+            }
+
+            voiceRawMicStream = rawStream;
+            return rawStream;
+        }
+
+        function startVoiceRingtone(mode) {
+            stopVoiceRingtone();
+            const playTone = () => {
+                try {
+                    unlockAudioContext();
+                    if (!audioCtx) return;
+                    const now = audioCtx.currentTime;
+                    if (mode === 'outgoing') {
+                        // 발신 연결음 (뚜르르르)
+                        const o1 = audioCtx.createOscillator();
+                        const o2 = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o1.frequency.setValueAtTime(440, now);
+                        o2.frequency.setValueAtTime(480, now);
+                        g.gain.setValueAtTime(0.001, now);
+                        g.gain.exponentialRampToValueAtTime(0.06, now + 0.04);
+                        g.gain.setValueAtTime(0.06, now + 0.85);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+                        o1.connect(g);
+                        o2.connect(g);
+                        g.connect(audioCtx.destination);
+                        o1.start(now);
+                        o2.start(now);
+                        o1.stop(now + 0.98);
+                        o2.stop(now + 0.98);
+                    } else {
+                        // 수신 벨소리 (맑은 2음 차임)
+                        [784, 1046.5].forEach((freq, idx) => {
+                            const osc = audioCtx.createOscillator();
+                            const g = audioCtx.createGain();
+                            const t = now + idx * 0.16;
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(freq, t);
+                            g.gain.setValueAtTime(0.001, t);
+                            g.gain.exponentialRampToValueAtTime(0.14, t + 0.02);
+                            g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+                            osc.connect(g);
+                            g.connect(audioCtx.destination);
+                            osc.start(t);
+                            osc.stop(t + 0.3);
+                        });
+                        vibratePhone([240, 120, 240]);
+                    }
+                } catch (e) {}
+            };
+            playTone();
+            voiceRingInterval = setInterval(playTone, mode === 'outgoing' ? 2800 : 2200);
+        }
+
+        function stopVoiceRingtone() {
+            if (voiceRingInterval) {
+                clearInterval(voiceRingInterval);
+                voiceRingInterval = null;
+            }
+            // 모바일 브라우저(iOS Safari 등)가 WebRTC 마이크 세션을 원활히 잡도록 벨소리 AudioContext 해제
+            if (audioCtx && detectedDevice.isMobile) {
+                try { audioCtx.close(); } catch (e) {}
+                audioCtx = null;
+            }
+        }
+
+        function stopVoiceStatsMonitor() {
+            if (voiceStatsInterval) {
+                clearInterval(voiceStatsInterval);
+                voiceStatsInterval = null;
+            }
+            const barsWrap = document.getElementById('voice-wave-bars');
+            if (barsWrap) {
+                barsWrap.querySelectorAll('span').forEach((bar) => {
+                    bar.style.height = '6px';
+                });
+            }
+        }
+
+        // WebRTC getStats()로 상대방 수신 음성 파형 및 오디오 재생 상태 모니터링
+        function startVoiceStatsMonitor(call) {
+            stopVoiceStatsMonitor();
+            const pc = call?.peerConnection;
+            if (!pc || typeof pc.getStats !== 'function') return;
+
+            let prevRxBytes = 0;
+
+            voiceStatsInterval = setInterval(async () => {
+                if (voiceState !== 'connected' || !call || !call.peerConnection) return;
+
+                // 모바일에서 <audio>가 일시정지 상태로 잠겨 있으면 즉시 버튼 표시
+                const audio = document.getElementById('remote-voice-audio');
+                if (audio && audio.srcObject && audio.paused && !voiceAudioBlocked) {
+                    setVoiceAudioBlockedUI(true);
+                }
+
+                try {
+                    const stats = await call.peerConnection.getStats();
+                    let rxLevel = 0;
+                    let rxBytes = 0;
+
+                    stats.forEach((report) => {
+                        if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
+                            rxBytes = report.bytesReceived || 0;
+                            if (typeof report.audioLevel === 'number') {
+                                rxLevel = Math.max(rxLevel, report.audioLevel);
+                            }
+                        } else if (report.type === 'track' && report.kind === 'audio' && report.remoteSource) {
+                            if (typeof report.audioLevel === 'number') {
+                                rxLevel = Math.max(rxLevel, report.audioLevel);
+                            }
+                        }
+                    });
+
+                    const rxDelta = rxBytes - prevRxBytes;
+                    prevRxBytes = rxBytes;
+
+                    const barsWrap = document.getElementById('voice-wave-bars');
+                    if (barsWrap) {
+                        const effectiveRx = rxLevel > 0
+                            ? Math.min(1, rxLevel * 3.8)
+                            : (rxDelta > 260 ? 0.16 : 0);
+                        const bars = barsWrap.querySelectorAll('span');
+                        bars.forEach((bar, idx) => {
+                            const w = idx === 2 ? 1.0 : (idx === 1 || idx === 3 ? 0.78 : 0.55);
+                            const h = Math.max(6, Math.min(26, Math.round(6 + effectiveRx * 26 * w)));
+                            bar.style.height = `${h}px`;
+                        });
+                    }
+                } catch (e) {}
+            }, 180);
+        }
+
+        function startVoiceTimer() {
+            stopVoiceTimer();
+            voiceStartTime = Date.now();
+            const update = () => {
+                const sec = Math.floor((Date.now() - voiceStartTime) / 1000);
+                const formatted = formatCallBubbleDuration(sec);
+                const timerEl = document.getElementById('voice-call-timer');
+                const miniTimerEl = document.getElementById('voice-mini-timer');
+                if (timerEl) timerEl.textContent = formatted;
+                if (miniTimerEl) miniTimerEl.textContent = formatted;
+            };
+            update();
+            voiceTimerInterval = setInterval(update, 1000);
+        }
+
+        function stopVoiceTimer() {
+            if (voiceTimerInterval) {
+                clearInterval(voiceTimerInterval);
+                voiceTimerInterval = null;
+            }
+        }
+
+        function updateVoiceOverlayUI() {
+            const modal = document.getElementById('voice-call-modal');
+            const miniBar = document.getElementById('voice-mini-bar');
+            if (!modal || !miniBar) return;
+
+            if (voiceState === 'idle') {
+                modal.classList.add('hidden');
+                miniBar.classList.add('hidden');
+                return;
+            }
+
+            const peerProfile = getFriendProfile(voicePeerUid);
+            document.getElementById('voice-call-avatar').innerHTML = renderAvatarHTML(peerProfile, 'w-24 h-24 squircle-lg');
+            document.getElementById('voice-call-name').textContent = peerProfile.name || voicePeerUid || '친구';
+            document.getElementById('voice-mini-label').textContent = `${peerProfile.name || '친구'}님과 보이스톡`;
+
+            const statusEl = document.getElementById('voice-call-status');
+            const timerEl = document.getElementById('voice-call-timer');
+            const waveBarsEl = document.getElementById('voice-wave-bars');
+            const ringEl = document.getElementById('voice-pulse-ring-1');
+            const minBtn = document.getElementById('voice-minimize-btn');
+            const incomingActions = document.getElementById('voice-incoming-actions');
+            const activeActions = document.getElementById('voice-active-actions');
+
+            if (voiceState === 'calling') {
+                statusEl.textContent = '연결 중... (상대방 응답 대기)';
+                timerEl.classList.add('hidden');
+                if (waveBarsEl) { waveBarsEl.classList.add('hidden'); waveBarsEl.classList.remove('flex'); }
+                ringEl.classList.remove('hidden');
+                minBtn.classList.add('hidden');
+                incomingActions.classList.add('hidden');
+                incomingActions.classList.remove('flex');
+                activeActions.classList.remove('hidden');
+                activeActions.classList.add('flex');
+            } else if (voiceState === 'incoming') {
+                statusEl.textContent = '보이스톡이 걸려왔어요...';
+                timerEl.classList.add('hidden');
+                if (waveBarsEl) { waveBarsEl.classList.add('hidden'); waveBarsEl.classList.remove('flex'); }
+                ringEl.classList.remove('hidden');
+                minBtn.classList.add('hidden');
+                incomingActions.classList.remove('hidden');
+                incomingActions.classList.add('flex');
+                activeActions.classList.add('hidden');
+                activeActions.classList.remove('flex');
+            } else if (voiceState === 'connected') {
+                statusEl.textContent = voiceMicSystemMuted
+                    ? '보이스톡 통화 중 (기기 마이크 음소거됨)'
+                    : '보이스톡 통화 중';
+                timerEl.classList.remove('hidden');
+                if (waveBarsEl) { waveBarsEl.classList.remove('hidden'); waveBarsEl.classList.add('flex'); }
+                ringEl.classList.add('hidden');
+                minBtn.classList.remove('hidden');
+                incomingActions.classList.add('hidden');
+                incomingActions.classList.remove('flex');
+                activeActions.classList.remove('hidden');
+                activeActions.classList.add('flex');
+            }
+
+            // 음소거 & 볼륨 버튼 상태 반영
+            const muteCircle = document.getElementById('voice-mute-circle');
+            const muteText = document.getElementById('voice-mute-text');
+            const miniMuteBtn = document.getElementById('voice-mini-mute-btn');
+            if (muteCircle && muteText) {
+                muteCircle.className = `w-14 h-14 rounded-full flex items-center justify-center transition ${voiceMuted ? 'bg-[#FEE500] text-[#3A1D1D]' : 'bg-white/15 hover:bg-white/25 text-white'}`;
+                muteText.textContent = voiceMuted ? '음소거 해제' : '음소거';
+            }
+            if (miniMuteBtn) {
+                miniMuteBtn.textContent = voiceMuted ? '음소거 해제' : '음소거';
+            }
+
+            const volCircle = document.getElementById('voice-vol-circle');
+            const volText = document.getElementById('voice-vol-text');
+            if (volCircle && volText) {
+                volCircle.className = `w-14 h-14 rounded-full flex items-center justify-center transition ${voiceLowVolume ? 'bg-white/10 text-white/60' : 'bg-[#00C4B4] text-white'}`;
+                volText.textContent = voiceLowVolume ? '볼륨 작게' : '볼륨 크게';
+            }
+
+            if (voiceMinimized && voiceState === 'connected') {
+                modal.classList.add('hidden');
+                miniBar.classList.remove('hidden');
+            } else {
+                miniBar.classList.add('hidden');
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function minimizeVoiceCallOverlay() {
+            if (voiceState !== 'connected') return;
+            voiceMinimized = true;
+            updateVoiceOverlayUI();
+        }
+
+        function restoreVoiceCallOverlay() {
+            if (voiceState === 'idle') return;
+            voiceMinimized = false;
+            updateVoiceOverlayUI();
+        }
+
+        async function startVoiceCall() {
+            if (!activeFriendId) return;
+            if (isCanvasPreviewEnv() || !peer || peer.destroyed) {
+                showToast('보이스톡은 GitHub Pages(HTTPS) 배포 주소에서 실시간으로 작동해요! 📞');
+                return;
+            }
+            if (voiceState !== 'idle') {
+                restoreVoiceCallOverlay();
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('이 브라우저에서는 마이크(보이스톡)를 지원하지 않거나 HTTPS가 필요합니다.');
+                return;
+            }
+
+            // 반드시 동기 클릭 이벤트의 최상단에서 오디오 재생 권한을 먼저 해제
+            primeRemoteAudioElement();
+            stopVoiceRingtone();
+
+            const targetUid = activeFriendId;
+            voicePeerUid = targetUid;
+            voiceState = 'calling';
+            voiceMuted = false;
+            voiceLowVolume = false;
+            voiceMinimized = false;
+            voiceStreamAttached = false;
+            setVoiceAudioBlockedUI(false);
+            updateVoiceOverlayUI();
+
+            try {
+                voiceLocalStream = await getMicrophoneStream();
+            } catch (e) {
+                showToast('마이크 권한이 거부되었거나 마이크를 찾을 수 없습니다.');
+                endVoiceCall(false, 'none');
+                return;
+            }
+
+            // 채팅방에 "보이스톡 해요." 카드 전송
+            sendChatPayload(targetUid, {
+                text: '보이스톡 해요.',
+                isSticker: false,
+                image: null,
+                callInfo: { status: 'invite', durationSec: 0 }
+            });
+
+            startVoiceRingtone('outgoing');
+
+            try {
+                await connectToPeer(targetUid, 4000).catch(() => {});
+                const call = peer.call(targetUid, voiceLocalStream, {
+                    metadata: { callerProfile: getOutgoingProfilePayload() }
+                });
+                if (!call) {
+                    showToast('상대방에게 보이스톡을 연결할 수 없습니다.');
+                    endVoiceCall(false, 'canceled');
+                    return;
+                }
+                activeVoiceCall = call;
+                attachVoiceCallEvents(call);
+
+                clearTimeout(voiceTimeoutTimer);
+                voiceTimeoutTimer = setTimeout(() => {
+                    if (voiceState === 'calling') {
+                        showToast('상대방이 응답하지 않습니다.');
+                        endVoiceCall(true, 'missed');
+                    }
+                }, 35000);
+            } catch (e) {
+                showToast('보이스톡 연결 중 오류가 발생했습니다.');
+                endVoiceCall(false, 'canceled');
+            }
+        }
+
+        function handleIncomingMediaCall(call) {
+            const remoteUid = call.peer;
+            if (call.metadata && call.metadata.callerProfile) {
+                const cp = call.metadata.callerProfile;
+                usersMap[remoteUid] = {
+                    uid: remoteUid,
+                    name: cp.name || remoteUid,
+                    status: cp.status || '',
+                    image: cp.image || null,
+                    ntfyTopic: cp.ntfyTopic || usersMap[remoteUid]?.ntfyTopic || ''
+                };
+                saveLocalState();
+            }
+
+            if (voiceState !== 'idle') {
+                try { call.close(); } catch (e) {}
+                const conn = peerConnections[remoteUid];
+                if (conn && conn.open) sendPacket(conn, { type: 'call-signal', action: 'busy' });
+                return;
+            }
+
+            incomingVoiceCall = call;
+            voicePeerUid = remoteUid;
+            voiceState = 'incoming';
+            voiceMuted = false;
+            voiceLowVolume = false;
+            voiceMinimized = false;
+            voiceStreamAttached = false;
+            setVoiceAudioBlockedUI(false);
+            updateVoiceOverlayUI();
+            startVoiceRingtone('incoming');
+
+            const caller = getFriendProfile(remoteUid);
+            if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                showSystemPhoneNotification(remoteUid, `${caller.name}님의 보이스톡`, '보이스톡이 걸려왔어요 📞', caller.image);
+            }
+
+            call.on('close', () => {
+                if (incomingVoiceCall === call && voiceState === 'incoming') {
+                    incomingVoiceCall = null;
+                    endVoiceCall(false, 'none');
+                }
+            });
+        }
+
+        function handleIncomingCallSignal(remoteUid, data) {
+            if (!data || !data.action) return;
+            if (data.action === 'reject' && voicePeerUid === remoteUid && voiceState === 'calling') {
+                showToast('상대방이 보이스톡을 거절했습니다.');
+                endVoiceCall(false, 'missed');
+            } else if (data.action === 'busy' && voicePeerUid === remoteUid && voiceState === 'calling') {
+                showToast('상대방이 다른 통화 중입니다.');
+                endVoiceCall(false, 'missed');
+            } else if (data.action === 'end' && voicePeerUid === remoteUid && voiceState !== 'idle') {
+                showToast('상대방이 보이스톡을 종료했습니다.');
+                endVoiceCall(false, 'none');
+            }
+        }
+
+        async function acceptIncomingVoiceCall() {
+            if (!incomingVoiceCall) return;
+
+            // 반드시 동기 터치 이벤트 최상단에서 <audio> 재생 잠금을 먼저 해제
+            primeRemoteAudioElement();
+            stopVoiceRingtone();
+
+            try {
+                voiceLocalStream = await getMicrophoneStream();
+                incomingVoiceCall.answer(voiceLocalStream);
+                activeVoiceCall = incomingVoiceCall;
+                incomingVoiceCall = null;
+                attachVoiceCallEvents(activeVoiceCall);
+            } catch (e) {
+                showToast('마이크 권한을 허용해 주세요!');
+                rejectIncomingVoiceCall();
+            }
+        }
+
+        function rejectIncomingVoiceCall() {
+            const targetUid = voicePeerUid;
+            if (incomingVoiceCall) {
+                try { incomingVoiceCall.close(); } catch (e) {}
+                incomingVoiceCall = null;
+            }
+            if (targetUid) {
+                const conn = peerConnections[targetUid];
+                if (conn && conn.open) sendPacket(conn, { type: 'call-signal', action: 'reject' });
+            }
+            endVoiceCall(false, 'none');
+        }
+
+        function attachVoiceCallEvents(call) {
+            const bindRemoteStream = (remoteStream) => {
+                if (!remoteStream) return;
+                stopVoiceRingtone();
+                clearTimeout(voiceTimeoutTimer);
+
+                const audio = document.getElementById('remote-voice-audio');
+                if (audio) {
+                    const tracks = remoteStream.getAudioTracks();
+                    const nextStream = tracks.length > 0 ? new MediaStream(tracks) : remoteStream;
+                    const currentTracks = audio.srcObject ? audio.srcObject.getAudioTracks() : [];
+                    const sameTrack = currentTracks.length > 0 && tracks.length > 0 && currentTracks[0].id === tracks[0].id;
+
+                    if (!sameTrack) {
+                        audio.loop = false;
+                        audio.srcObject = nextStream;
+                        audio.muted = false;
+                        audio.volume = voiceLowVolume ? 0.35 : 1.0;
+                        audio.onloadedmetadata = () => retryPlayRemoteAudio(false);
+                        audio.oncanplay = () => retryPlayRemoteAudio(false);
+                        retryPlayRemoteAudio(false);
+
+                        tracks.forEach((track) => {
+                            track.enabled = true;
+                            track.onunmute = () => retryPlayRemoteAudio(false);
+                        });
+                    }
+                }
+
+                if (!voiceStreamAttached) {
+                    voiceStreamAttached = true;
+                    voiceState = 'connected';
+                    startVoiceTimer();
+                    startVoiceStatsMonitor(call);
+                    updateVoiceOverlayUI();
+                }
+            };
+
+            call.on('stream', bindRemoteStream);
+
+            const pc = call.peerConnection;
+            if (pc) {
+                pc.addEventListener('track', (ev) => {
+                    if (ev.streams && ev.streams[0]) {
+                        bindRemoteStream(ev.streams[0]);
+                    } else if (ev.track && ev.track.kind === 'audio') {
+                        bindRemoteStream(new MediaStream([ev.track]));
+                    }
+                });
+                pc.oniceconnectionstatechange = () => {
+                    const st = pc.iceConnectionState;
+                    if (st === 'connected' || st === 'completed') {
+                        const receivers = typeof pc.getReceivers === 'function' ? pc.getReceivers() : [];
+                        const audioRecv = receivers.find((r) => r.track && r.track.kind === 'audio');
+                        if (audioRecv && audioRecv.track) {
+                            bindRemoteStream(new MediaStream([audioRecv.track]));
+                        }
+                        retryPlayRemoteAudio(false);
+                    } else if (st === 'failed' || st === 'closed') {
+                        if (voiceState !== 'idle') {
+                            showToast(st === 'failed' ? '네트워크(방화벽) 문제로 보이스톡 연결이 끊어졌습니다.' : '보이스톡이 종료되었습니다.');
+                            endVoiceCall(false, 'none');
+                        }
+                    }
+                };
+            }
+
+            call.on('close', () => {
+                if (voiceState !== 'idle') {
+                    showToast('보이스톡이 종료되었습니다.');
+                    endVoiceCall(false, 'none');
+                }
+            });
+
+            call.on('error', () => {
+                if (voiceState !== 'idle') {
+                    showToast('보이스톡 연결 중 오류가 발생했습니다.');
+                    endVoiceCall(false, 'none');
+                }
+            });
+        }
+
+        function toggleVoiceMute() {
+            voiceMuted = !voiceMuted;
+            if (voiceLocalStream) {
+                voiceLocalStream.getAudioTracks().forEach((t) => { t.enabled = !voiceMuted; });
+            }
+            updateVoiceOverlayUI();
+            showToast(voiceMuted ? '내 마이크를 음소거했습니다 🔇' : '내 마이크를 켰습니다 🎙️');
+        }
+
+        function toggleVoiceVolume() {
+            voiceLowVolume = !voiceLowVolume;
+            const audio = document.getElementById('remote-voice-audio');
+            if (audio) audio.volume = voiceLowVolume ? 0.35 : 1.0;
+            updateVoiceOverlayUI();
+            showToast(voiceLowVolume ? '상대방 볼륨을 낮췄습니다' : '상대방 볼륨을 최대로 높였습니다 🔊');
+        }
+
+        function endVoiceCall(notifyPeer = true, recordStatus = 'auto') {
+            const prevState = voiceState;
+            const targetUid = voicePeerUid;
+            const elapsedSec = voiceStartTime > 0 ? Math.floor((Date.now() - voiceStartTime) / 1000) : 0;
+
+            stopVoiceRingtone();
+            stopVoiceTimer();
+            stopVoiceStatsMonitor();
+            clearTimeout(voiceTimeoutTimer);
+
+            if (notifyPeer && targetUid) {
+                const conn = peerConnections[targetUid];
+                if (conn && conn.open) sendPacket(conn, { type: 'call-signal', action: 'end' });
+            }
+
+            if (activeVoiceCall) {
+                try { activeVoiceCall.close(); } catch (e) {}
+                activeVoiceCall = null;
+            }
+            if (incomingVoiceCall) {
+                try { incomingVoiceCall.close(); } catch (e) {}
+                incomingVoiceCall = null;
+            }
+            cleanupMicStreams();
+
+            const audio = document.getElementById('remote-voice-audio');
+            if (audio) {
+                try { audio.pause(); } catch (e) {}
+                audio.removeAttribute('src');
+                audio.srcObject = null;
+            }
+
+            // 통화 결과 카드 전송 (발신자 기준)
+            if (targetUid && recordStatus !== 'none') {
+                if (recordStatus === 'auto') {
+                    if (prevState === 'connected') {
+                        sendChatPayload(targetUid, {
+                            text: `보이스톡 ${formatCallBubbleDuration(elapsedSec)}`,
+                            isSticker: false,
+                            image: null,
+                            callInfo: { status: 'ended', durationSec: elapsedSec }
+                        });
+                    } else if (prevState === 'calling') {
+                        sendChatPayload(targetUid, {
+                            text: '보이스톡 취소',
+                            isSticker: false,
+                            image: null,
+                            callInfo: { status: 'canceled', durationSec: 0 }
+                        });
+                    }
+                } else if (recordStatus === 'canceled' || recordStatus === 'missed') {
+                    sendChatPayload(targetUid, {
+                        text: recordStatus === 'canceled' ? '보이스톡 취소' : '보이스톡 응답 없음',
+                        isSticker: false,
+                        image: null,
+                        callInfo: { status: recordStatus, durationSec: 0 }
+                    });
+                }
+            }
+
+            voiceState = 'idle';
+            voicePeerUid = null;
+            voiceStartTime = 0;
+            voiceStreamAttached = false;
+            voiceMinimized = false;
+            setVoiceAudioBlockedUI(false);
+            updateVoiceOverlayUI();
+        }
+
+        // ==========================================
         // 10. 모달 제어 및 친구 추가 / 프로필 편집 / 삭제
         // ==========================================
         function closeModal(modalId) {
@@ -2970,7 +3758,7 @@
             btn.disabled = true;
             btn.textContent = '조회 중...';
 
-            const { profile, offline } = await waitForPeerProfile(raw, 8000);
+            const { profile, offline } = await waitForPeerProfile(raw, 3200);
 
             btn.disabled = false;
             btn.textContent = '조회하기';
@@ -3004,7 +3792,6 @@
                 image: (profile && profile.image) || null,
                 ntfyTopic: (profile && profile.ntfyTopic) || usersMap[uid]?.ntfyTopic || ''
             };
-            myProfile.removed = (myProfile.removed || []).filter((id) => id !== uid);
             myFriendsMap[uid] = {
                 friendUid: uid,
                 favorite: false,
@@ -3016,8 +3803,13 @@
 
             // 상대방에게도 내 프로필과 친구 요청 알림 전송
             if (!isIncomingRequest) {
-                const requestId = `${myProfile.uid}_to_${uid}_${Date.now()}`;
-                queuePacket(uid, requestId, { type: 'friend-request', requestId, profile: getOutgoingProfilePayload() });
+                connectToPeer(uid, 3500).then((conn) => {
+                    sendPacket(conn, {
+                        type: 'friend-request',
+                        requestId: `${myProfile.uid}_to_${uid}_${Date.now()}`,
+                        profile: getOutgoingProfilePayload()
+                    });
+                }).catch(() => {});
             }
 
             showToast(`${usersMap[uid].name}님이 친구 목록에 추가되었습니다!`);
@@ -3075,12 +3867,6 @@
             const targetUid = activeFriendId;
             const friend = getFriendProfile(targetUid);
             delete myFriendsMap[targetUid];
-            myProfile.removed = [...new Set([...(myProfile.removed || []), targetUid])];
-            const roomId = getRoomId(myProfile.uid, targetUid);
-            delete roomsMap[roomId];
-            allMessages = allMessages.filter((m) => m.roomId !== roomId);
-            delete unsentQueues[targetUid];
-            saveOutbox();
             saveLocalState();
             closeModal('confirm-modal');
             closeChatRoom();
@@ -3101,7 +3887,6 @@
                     sendReadReceipt(activeFriendId, now);
                     renderMessages();
                     renderSidebar();
-                    clearNotifications(activeFriendId);
                 }
             } else if (activeFriendId) {
                 stopMyTyping(activeFriendId);
@@ -3121,22 +3906,6 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             loadLocalState();
-            mergeSplitRooms();
-            clearAllNotifications();
-            window.addEventListener('focus', clearAllNotifications);
-            window.addEventListener('pageshow', clearAllNotifications);
-            document.addEventListener('visibilitychange', clearAllNotifications);
-            document.addEventListener('pointerdown', (e) => {
-                // 배너를 누르는 경우는 배너의 클릭 처리에 맡김
-                if (!e.target.closest('#in-app-notif-banner')) clearAllNotifications();
-            }, { passive: true });
-            // 켜 둔 상태에서도 1시간마다 정리
-            setInterval(() => {
-                if (!pruneOldMessages()) return;
-                saveLocalState();
-                renderMessages();
-                renderSidebar();
-            }, 60 * 60 * 1000);
             updateMuteUI();
             applyLayoutMode();
             initVisualViewportHandler();
@@ -3147,6 +3916,16 @@
             switchTab('friends');
             initRealtimeChat();
             handleInitialUrlQuery();
+
+            // 통화 중 브라우저 자동재생이 막혀 있으면 화면 아무 곳이나 터치 시 즉시 소리 활성화
+            document.addEventListener('pointerdown', () => {
+                if (voiceState === 'connected' || voiceState === 'calling') {
+                    const audio = document.getElementById('remote-voice-audio');
+                    if (audio && audio.srcObject && audio.paused) {
+                        retryPlayRemoteAudio(false);
+                    }
+                }
+            }, { passive: true });
         });
     </script>
 </body>
