@@ -1360,6 +1360,18 @@
             } catch (e) {}
         }
 
+        async function clearAllNotifications() {
+            if (document.hidden) return;
+            document.getElementById('in-app-notif-banner')?.classList.add('hidden');
+            pageNotifications.forEach((n) => n.close());
+            pageNotifications.clear();
+            try {
+                const reg = swRegistration || await navigator.serviceWorker?.getRegistration('./');
+                const list = await reg?.getNotifications();
+                list?.forEach((n) => n.close());
+            } catch (e) {}
+        }
+
         function handleInAppNotifClick() {
             const banner = document.getElementById('in-app-notif-banner');
             if (banner) banner.classList.add('hidden');
@@ -1884,7 +1896,8 @@
                     isSticker: Boolean(msg.isSticker),
                     image: msg.image || null,
                     callInfo: msg.callInfo || null,
-                    createdAt
+                    createdAt,
+                    receivedAt: Date.now()
                 });
                 const previewText = getMessagePreviewText(msg);
                 roomsMap[roomId] = {
@@ -2097,13 +2110,7 @@
         // 6. 탭 전환 & 사이드바 렌더링
         // ==========================================
         function getAllChatPeerIds() {
-            const set = new Set(Object.keys(myFriendsMap));
-            Object.values(roomsMap).forEach((room) => {
-                const people = room.participants || [];
-                if (!people.includes(myProfile.uid)) return;
-                people.forEach((p) => { if (p !== myProfile.uid) set.add(p); });
-            });
-            return Array.from(set);
+            return Object.keys(myFriendsMap);
         }
 
         // 내 코드가 바뀌기 전의 대화방을 지금 친구와의 방 하나로 합치기
@@ -2134,7 +2141,7 @@
             const roomId = getRoomId(myProfile.uid, peerUid);
             const lastRead = myFriendsMap[peerUid]?.lastReadAt || 0;
             return allMessages.filter((m) =>
-                m.roomId === roomId && m.senderId === peerUid && (m.createdAt || 0) > lastRead
+                m.roomId === roomId && m.senderId === peerUid && (m.receivedAt || m.createdAt || 0) > lastRead
             ).length;
         }
 
@@ -3103,6 +3110,14 @@
         window.addEventListener('DOMContentLoaded', () => {
             loadLocalState();
             mergeSplitRooms();
+            clearAllNotifications();
+            window.addEventListener('focus', clearAllNotifications);
+            window.addEventListener('pageshow', clearAllNotifications);
+            document.addEventListener('visibilitychange', clearAllNotifications);
+            document.addEventListener('pointerdown', (e) => {
+                // 배너를 누르는 경우는 배너의 클릭 처리에 맡김
+                if (!e.target.closest('#in-app-notif-banner')) clearAllNotifications();
+            }, { passive: true });
             // 켜 둔 상태에서도 1시간마다 정리
             setInterval(() => {
                 if (!pruneOldMessages()) return;
