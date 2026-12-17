@@ -1000,7 +1000,6 @@
         let peerReady = false;
         let peerStatusText = '연결 중...';
         let peerConnections = {};       // peerUid -> DataConnection
-        let pendingConnectResolvers = {};
         let pendingProfileResolvers = {};
         let handledRequestIds = new Set();
 
@@ -1888,17 +1887,6 @@
             });
         }
 
-        function flushUnsentQueue(peerUid) {
-            const queue = unsentQueues[peerUid];
-            const conn = peerConnections[peerUid];
-            if (!queue || !queue.length || !conn || !conn.open) return;
-            const senderProfile = getOutgoingProfilePayload();
-            while (queue.length > 0) {
-                const msg = queue.shift();
-                sendPacket(conn, { type: 'message', message: msg, senderProfile });
-            }
-        }
-
         function sendReadReceipt(peerUid, readAt) {
             const conn = peerConnections[peerUid];
             if (conn && conn.open) {
@@ -1938,284 +1926,318 @@
             }
         }
 
-        function setupDataConnection(conn) {
-            const remoteUid = conn.peer;
+        // ---------- 연결 (PeerJS) ----------
+        const openConns = new Set();    // 열려 있는 모든 연결
+        const connectingPeers = {};     // uid -> 진행 중인 연결 Promise
+        let peerRetryTimer = null;
+        let netTimersStarted = false;
 
-            const onOpen = () => {
-                peerConnections[remoteUid] = conn;
-                sendPacket(conn, { type: 'profile', profile: getOutgoingProfilePayload() });
-                flushUnsentQueue(remoteUid);
+        // 보낼 편지함: 상대가 받았다고 답할 때까지 저장해 두고 다시 보냄
+        const OUTBOX_KEY = () => ACTIVE_STATE_KEY + '_outbox';
 
-                if (activeFriendId === remoteUid && !document.hidden) {
-                    sendPresenceState(remoteUid, true);
-                    sendReadReceipt(remoteUid, Date.now());
-                }
+        function saveOutbox() {
+            try { localStorage.setItem(OUTBOX_KEY(), JSON.stringify(unsentQueues)); } catch (e) {}
+        }
 
-                if (pendingConnectResolvers[remoteUid]) {
-                    const { resolve, timer } = pendingConnectResolvers[remoteUid];
-                    clearTimeout(timer);
-                    delete pendingConnectResolvers[remoteUid];
-                    resolve(conn);
-                }
-            };
+        function loadOutbox() {
+            try { unsentQueues = JSON.parse(localStorage.getItem(OUTBOX_KEY())) || {}; } catch (e) { unsentQueues = {}; }
+        }
 
-            if (conn.open) onOpen();
-            else conn.on('open', onOpen);
+        function queuePacket(uid, id, packet) {
+            (unsentQueues[uid] = unsentQueues[uid] || []).push({ id, packet });
+            saveOutbox();
+            connectToPeer(uid, 8000).then(() => flushUnsentQueue(uid)).catch(() => {});
+        }
 
-            conn.on('data', (data) => {
-                if (!data || typeof data !== 'object') return;
+        function removeFromOutbox(uid, id) {
+            if (!unsentQueues[uid]) return;
+            unsentQueues[uid] = unsentQueues[uid].filter((item) => item.id !== id);
+            if (!unsentQueues[uid].length) delete unsentQueues[uid];
+            saveOutbox();
+        }
 
-                if (data.type === 'profile' && data.profile) {
-                    const p = data.profile;
-                    usersMap[remoteUid] = {
-                        uid: remoteUid,
-                        name: p.name || remoteUid,
-                        status: p.status || '',
-                        image: p.image || null,
-                        ntfyTopic: p.ntfyTopic !== undefined ? p.ntfyTopic : (usersMap[remoteUid]?.ntfyTopic || '')
-                    };
-                    saveLocalState();
-                    if (pendingProfileResolvers[remoteUid]) {
-                        const { resolve, timer } = pendingProfileResolvers[remoteUid];
-                        clearTimeout(timer);
-                        delete pendingProfileResolvers[remoteUid];
-                        resolve(usersMap[remoteUid]);
-                    }
-                    updateActiveChatHeader();
-                    renderSidebar();
-                } else if (data.type === 'friend-request' && data.profile) {
-                    const reqId = data.requestId || `${remoteUid}_req`;
-                    const p = data.profile;
-                    usersMap[remoteUid] = {
-                        uid: remoteUid,
-                        name: p.name || remoteUid,
-                        status: p.status || '',
-                        image: p.image || null,
-                        ntfyTopic: p.ntfyTopic !== undefined ? p.ntfyTopic : (usersMap[remoteUid]?.ntfyTopic || '')
-                    };
-                    saveLocalState();
-                    renderSidebar();
-
-                    if (!myFriendsMap[remoteUid] && !handledRequestIds.has(reqId)) {
-                        handledRequestIds.add(reqId);
-                        openFriendConfirmModal(remoteUid, usersMap[remoteUid], true, false);
-                    }
-                } else if (data.type === 'message' && data.message) {
-                    const msg = data.message;
-                    if (data.senderProfile) {
-                        usersMap[remoteUid] = {
-                            uid: remoteUid,
-                            name: data.senderProfile.name || remoteUid,
-                            status: data.senderProfile.status || '',
-                            image: data.senderProfile.image || null,
-                            ntfyTopic: data.senderProfile.ntfyTopic !== undefined ? data.senderProfile.ntfyTopic : (usersMap[remoteUid]?.ntfyTopic || '')
-                        };
-                    }
-                    // 상대가 메시지를 보냈으므로 입력 중 해제
-                    if (peerTypingMap[remoteUid]) {
-                        clearTimeout(peerTypingMap[remoteUid].timer);
-                        peerTypingMap[remoteUid].active = false;
-                    }
-
-                    const roomId = getRoomId(myProfile.uid, remoteUid);
-                    const exists = allMessages.some((m) => m.id === msg.id);
-                    if (!exists) {
-                        allMessages.push({
-                            id: msg.id || `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                            roomId,
-                            senderId: remoteUid,
-                            text: msg.text || '',
-                            isSticker: Boolean(msg.isSticker),
-                            image: msg.image || null,
-                            callInfo: msg.callInfo || null,
-                            createdAt: msg.createdAt || Date.now()
-                        });
-                    }
-
-                    const previewText = getMessagePreviewText(msg);
-                    roomsMap[roomId] = {
-                        roomId,
-                        participants: [myProfile.uid, remoteUid].sort(),
-                        lastMessage: previewText,
-                        lastSenderId: remoteUid,
-                        updatedAt: msg.createdAt || Date.now()
-                    };
-
-                    if (activeFriendId === remoteUid && !document.hidden) {
-                        const now = Date.now();
-                        if (myFriendsMap[remoteUid]) myFriendsMap[remoteUid].lastReadAt = now;
-                        sendReadReceipt(remoteUid, now);
-                        renderMessages();
-                    }
-
-                    saveLocalState();
-                    updateActiveChatHeader();
-                    renderSidebar();
-
-                    const senderInfo = getFriendProfile(remoteUid);
-                    triggerIncomingMessageAlert(remoteUid, senderInfo.name, previewText, senderInfo.image, false);
-                } else if (data.type === 'read') {
-                    const ts = Number(data.readAt || Date.now());
-                    if (!peerReadAtMap[remoteUid] || ts > peerReadAtMap[remoteUid]) {
-                        peerReadAtMap[remoteUid] = ts;
-                        saveLocalState();
-                        if (activeFriendId === remoteUid) renderMessages();
-                    }
-                } else if (data.type === 'presence') {
-                    peerViewingMap[remoteUid] = Boolean(data.viewing);
-                    if (activeFriendId === remoteUid) updateActiveChatHeader();
-                } else if (data.type === 'typing') {
-                    if (!peerTypingMap[remoteUid]) peerTypingMap[remoteUid] = { active: false, timer: null };
-                    clearTimeout(peerTypingMap[remoteUid].timer);
-                    peerTypingMap[remoteUid].active = Boolean(data.isTyping);
-                    if (data.isTyping) {
-                        peerTypingMap[remoteUid].timer = setTimeout(() => {
-                            if (peerTypingMap[remoteUid]) peerTypingMap[remoteUid].active = false;
-                            if (activeFriendId === remoteUid) {
-                                updateActiveChatHeader();
-                                renderMessages();
-                            }
-                        }, 3500);
-                    }
-                    if (activeFriendId === remoteUid) {
-                        updateActiveChatHeader();
-                        renderMessages();
-                    }
-                } else if (data.type === 'call-signal') {
-                    handleIncomingCallSignal(remoteUid, data);
-                }
+        function flushUnsentQueue(uid) {
+            const conn = peerConnections[uid];
+            if (!conn || !conn.open) return;
+            (unsentQueues[uid] || []).forEach((item) => {
+                sendPacket(conn, { ...item.packet, senderProfile: getOutgoingProfilePayload() });
             });
+        }
 
-            conn.on('close', () => {
-                if (peerConnections[remoteUid] === conn) delete peerConnections[remoteUid];
-                peerViewingMap[remoteUid] = false;
-                if (peerTypingMap[remoteUid]) {
-                    clearTimeout(peerTypingMap[remoteUid].timer);
-                    peerTypingMap[remoteUid].active = false;
+        function saveRemoteProfile(uid, p) {
+            if (!p) return;
+            usersMap[uid] = {
+                uid,
+                name: p.name || uid,
+                status: p.status || '',
+                image: p.image || null,
+                ntfyTopic: p.ntfyTopic !== undefined ? p.ntfyTopic : (usersMap[uid]?.ntfyTopic || '')
+            };
+            saveLocalState();
+            if (pendingProfileResolvers[uid]) {
+                const { resolve, timer } = pendingProfileResolvers[uid];
+                clearTimeout(timer);
+                delete pendingProfileResolvers[uid];
+                resolve(usersMap[uid]);
+            }
+        }
+
+        function refreshPeerUI(uid) {
+            if (activeFriendId === uid) {
+                updateActiveChatHeader();
+                renderMessages();
+            }
+            renderSidebar();
+        }
+
+        // ---------- 받은 데이터 처리 ----------
+        const packetHandlers = {
+            ping(uid, data, conn) { sendPacket(conn, { type: 'pong' }); },
+            pong() {},
+            ack(uid, data) { removeFromOutbox(uid, data.id); },
+            profile(uid, data) {
+                saveRemoteProfile(uid, data.profile);
+                refreshPeerUI(uid);
+            },
+            'friend-request'(uid, data, conn) {
+                saveRemoteProfile(uid, data.profile);
+                sendPacket(conn, { type: 'ack', id: data.requestId });
+                renderSidebar();
+                if (!myFriendsMap[uid] && !handledRequestIds.has(data.requestId)) {
+                    handledRequestIds.add(data.requestId);
+                    openFriendConfirmModal(uid, usersMap[uid], true, false);
                 }
-                if (activeFriendId === remoteUid) {
+            },
+            message(uid, data, conn) {
+                const msg = data.message;
+                if (!msg || !msg.id) return;
+                sendPacket(conn, { type: 'ack', id: msg.id });
+                saveRemoteProfile(uid, data.senderProfile);
+                if (allMessages.some((m) => m.id === msg.id && m.senderId === uid)) return;
+                if (peerTypingMap[uid]) {
+                    clearTimeout(peerTypingMap[uid].timer);
+                    peerTypingMap[uid].active = false;
+                }
+
+                const roomId = getRoomId(myProfile.uid, uid);
+                const createdAt = msg.createdAt || Date.now();
+                allMessages.push({
+                    id: msg.id,
+                    roomId,
+                    senderId: uid,
+                    text: msg.text || '',
+                    isSticker: Boolean(msg.isSticker),
+                    image: msg.image || null,
+                    callInfo: msg.callInfo || null,
+                    createdAt
+                });
+                const previewText = getMessagePreviewText(msg);
+                roomsMap[roomId] = {
+                    roomId,
+                    participants: [myProfile.uid, uid].sort(),
+                    lastMessage: previewText,
+                    lastSenderId: uid,
+                    updatedAt: createdAt
+                };
+                if (activeFriendId === uid && !document.hidden) {
+                    const now = Date.now();
+                    if (myFriendsMap[uid]) myFriendsMap[uid].lastReadAt = now;
+                    sendReadReceipt(uid, now);
+                }
+                saveLocalState();
+                refreshPeerUI(uid);
+                const sender = getFriendProfile(uid);
+                triggerIncomingMessageAlert(uid, sender.name, previewText, sender.image, false);
+            },
+            read(uid, data) {
+                const ts = Number(data.readAt || Date.now());
+                if (ts > (peerReadAtMap[uid] || 0)) {
+                    peerReadAtMap[uid] = ts;
+                    saveLocalState();
+                    if (activeFriendId === uid) renderMessages();
+                }
+            },
+            presence(uid, data) {
+                peerViewingMap[uid] = Boolean(data.viewing);
+                if (activeFriendId === uid) updateActiveChatHeader();
+            },
+            typing(uid, data) {
+                const state = peerTypingMap[uid] || (peerTypingMap[uid] = { active: false, timer: null });
+                clearTimeout(state.timer);
+                state.active = Boolean(data.isTyping);
+                const redraw = () => {
+                    if (activeFriendId !== uid) return;
                     updateActiveChatHeader();
                     renderMessages();
-                }
-            });
+                };
+                if (state.active) state.timer = setTimeout(() => { state.active = false; redraw(); }, 3500);
+                redraw();
+            },
+            'call-signal'(uid, data) { handleIncomingCallSignal(uid, data); }
+        };
 
-            conn.on('error', () => {
-                if (pendingConnectResolvers[remoteUid]) {
-                    const { reject, timer } = pendingConnectResolvers[remoteUid];
-                    clearTimeout(timer);
-                    delete pendingConnectResolvers[remoteUid];
-                    reject(new Error('연결 실패'));
-                }
-            });
-        }
-
-        const connectingPeers = {};
-        function connectToPeer(targetUid, timeoutMs = 4000) {
-            if (!connectingPeers[targetUid]) {
-                connectingPeers[targetUid] = openPeerConnection(targetUid, timeoutMs)
-                    .finally(() => { delete connectingPeers[targetUid]; });
+        function dropConnection(conn) {
+            const uid = conn.peer;
+            openConns.delete(conn);
+            if (peerConnections[uid] !== conn) return;
+            delete peerConnections[uid];
+            const other = [...openConns].find((c) => c.peer === uid && c.open);
+            if (other) {
+                peerConnections[uid] = other;
+                return;
             }
-            return connectingPeers[targetUid];
+            peerViewingMap[uid] = false;
+            if (peerTypingMap[uid]) {
+                clearTimeout(peerTypingMap[uid].timer);
+                peerTypingMap[uid].active = false;
+            }
+            refreshPeerUI(uid);
         }
 
-        function openPeerConnection(targetUid, timeoutMs) {
-            return new Promise((resolve, reject) => {
-                if (!targetUid || targetUid === myProfile.uid) return reject(new Error('잘못된 대상'));
-                const existing = peerConnections[targetUid];
-                if (existing && existing.open) return resolve(existing);
-                if (!peer || peer.destroyed || isCanvasPreviewEnv()) return reject(new Error('오프라인'));
-
-                if (peer.disconnected) {
-                    try { peer.reconnect(); } catch (e) {}
+        function setupDataConnection(conn) {
+            const uid = conn.peer;
+            const onOpen = () => {
+                conn.lastSeen = Date.now();
+                openConns.add(conn);
+                peerConnections[uid] = conn;
+                sendPacket(conn, { type: 'profile', profile: getOutgoingProfilePayload() });
+                flushUnsentQueue(uid);
+                if (activeFriendId === uid && !document.hidden) {
+                    sendPresenceState(uid, true);
+                    sendReadReceipt(uid, Date.now());
                 }
-
-                try {
-                    const conn = peer.connect(targetUid, { reliable: true });
-                    const timer = setTimeout(() => {
-                        if (pendingConnectResolvers[targetUid]) {
-                            delete pendingConnectResolvers[targetUid];
-                            reject(new Error('연결 시간 초과'));
-                        }
-                    }, timeoutMs);
-                    pendingConnectResolvers[targetUid] = { resolve, reject, timer };
-                    setupDataConnection(conn);
-                } catch (e) {
-                    reject(e);
+                refreshPeerUI(uid);
+            };
+            conn.on('open', onOpen);
+            conn.on('data', (data) => {
+                conn.lastSeen = Date.now();
+                if (data && Object.prototype.hasOwnProperty.call(packetHandlers, data.type)) {
+                    packetHandlers[data.type](uid, data, conn);
                 }
             });
+            conn.on('close', () => dropConnection(conn));
+            conn.on('error', () => dropConnection(conn));
+        }
+
+        function connectToPeer(targetUid, timeoutMs = 8000) {
+            if (!targetUid || targetUid === myProfile.uid) return Promise.reject(new Error('잘못된 대상'));
+            const existing = peerConnections[targetUid];
+            if (existing && existing.open) return Promise.resolve(existing);
+            if (!peer || peer.destroyed || !peer.open || isCanvasPreviewEnv()) return Promise.reject(new Error('오프라인'));
+            if (connectingPeers[targetUid]) return connectingPeers[targetUid];
+
+            const promise = new Promise((resolve, reject) => {
+                const conn = peer.connect(targetUid, { reliable: true });
+                if (!conn) return reject(new Error('연결 실패'));
+                const timer = setTimeout(() => {
+                    conn.close();
+                    reject(new Error('연결 시간 초과'));
+                }, timeoutMs);
+                setupDataConnection(conn);
+                conn.on('open', () => { clearTimeout(timer); resolve(conn); });
+                conn.on('error', (e) => { clearTimeout(timer); reject(e); });
+            }).finally(() => { delete connectingPeers[targetUid]; });
+            connectingPeers[targetUid] = promise;
+            return promise;
+        }
+
+        function reconnectFriends() {
+            const targets = new Set([...Object.keys(myFriendsMap), ...Object.keys(unsentQueues)]);
+            targets.forEach((uid) => {
+                connectToPeer(uid).then(() => flushUnsentQueue(uid)).catch(() => {});
+            });
+        }
+
+        function startNetworkTimers() {
+            if (netTimersStarted) return;
+            netTimersStarted = true;
+            // 5초마다 살아 있는지 확인, 20초 동안 응답이 없으면 끊고 새로 연결
+            setInterval(() => {
+                openConns.forEach((conn) => {
+                    if (Date.now() - conn.lastSeen > 20000) {
+                        dropConnection(conn);
+                        conn.close();
+                    } else {
+                        sendPacket(conn, { type: 'ping' });
+                    }
+                });
+            }, 5000);
+            setInterval(() => { if (!document.hidden) reconnectFriends(); }, 15000);
+            // 화면으로 돌아오면 바로 다시 연결
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden || !peer) return;
+                if (peer.destroyed) initRealtimeChat();
+                else if (peer.disconnected) peer.reconnect();
+                else {
+                    openConns.forEach((conn) => { conn.lastSeen = Date.now() - 14000; sendPacket(conn, { type: 'ping' }); });
+                    reconnectFriends();
+                }
+            });
+        }
+
+        function setPeerStatus(ready, text) {
+            peerReady = ready;
+            peerStatusText = text;
+            renderSidebar();
+        }
+
+        // 친구 코드는 절대 바꾸지 않고, 실패하면 같은 코드로 다시 시도
+        function schedulePeerRestart(delay) {
+            clearTimeout(peerRetryTimer);
+            peerRetryTimer = setTimeout(initRealtimeChat, delay);
         }
 
         function initRealtimeChat() {
             if (isCanvasPreviewEnv() || typeof Peer === 'undefined') {
-                peerReady = false;
-                peerStatusText = '미리보기 모드 (배포 시 실시간)';
-                renderSidebar();
+                setPeerStatus(false, '미리보기 모드 (배포 시 실시간)');
                 return;
             }
+            clearTimeout(peerRetryTimer);
+            if (peer && !peer.destroyed) peer.destroy();
+            openConns.clear();
+            peerConnections = {};
+            loadOutbox();
+            startNetworkTimers();
 
-            try {
-                peer = new Peer(myProfile.uid, {
-                    debug: 0,
-                    config: {
-                        iceServers: [
-                            { urls: 'stun:stun.l.google.com:19302' },
-                            { urls: 'stun:stun.cloudflare.com:3478' },
-                            {
-                                urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
-                                username: 'peerjs',
-                                credential: 'peerjsp'
-                            }
-                        ]
-                    }
-                });
-
-                peer.on('open', (id) => {
-                    peerReady = true;
-                    peerStatusText = '실시간 연결됨';
-                    if (id !== myProfile.uid) {
-                        myProfile.uid = id;
-                        saveLocalState();
-                    }
-                    renderSidebar();
-                    // 저장된 친구들에게 자동 재연결 시도
-                    Object.keys(myFriendsMap).forEach((uid) => {
-                        connectToPeer(uid, 3500).catch(() => {});
-                    });
-                });
-
-                peer.on('connection', (conn) => {
-                    setupDataConnection(conn);
-                });
-
-                peer.on('call', (call) => {
-                    handleIncomingMediaCall(call);
-                });
-
-                peer.on('disconnected', () => {
-                    peerReady = false;
-                    peerStatusText = '재연결 중...';
-                    renderSidebar();
-                    setTimeout(() => {
-                        if (peer && peer.disconnected && !peer.destroyed) {
-                            try { peer.reconnect(); } catch (e) {}
+            const current = new Peer(myProfile.uid, {
+                debug: 0,
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun.cloudflare.com:3478' },
+                        {
+                            urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+                            username: 'peerjs',
+                            credential: 'peerjsp'
                         }
-                    }, 2000);
-                });
+                    ]
+                }
+            });
+            peer = current;
 
-                peer.on('error', (err) => {
-                    if (err && err.type === 'unavailable-id') {
-                        // 동일 ID 충돌 시 새 코드 발급
-                        myProfile.uid = generateShortId();
-                        saveLocalState();
-                        try { peer.destroy(); } catch (e) {}
-                        setTimeout(initRealtimeChat, 400);
-                    }
-                });
-            } catch (e) {
-                peerReady = false;
-                peerStatusText = '오프라인 모드';
-                renderSidebar();
-            }
+            current.on('open', () => {
+                setPeerStatus(true, '실시간 연결됨');
+                reconnectFriends();
+            });
+            current.on('connection', setupDataConnection);
+            current.on('call', handleIncomingMediaCall);
+            current.on('disconnected', () => {
+                if (peer !== current) return;
+                setPeerStatus(false, '재연결 중...');
+                setTimeout(() => {
+                    if (peer === current && current.disconnected && !current.destroyed) current.reconnect();
+                }, 2000);
+            });
+            current.on('error', (err) => {
+                if (peer !== current) return;
+                if (err.type === 'unavailable-id') {
+                    setPeerStatus(false, '이전 접속 정리 중... 잠시만요');
+                    schedulePeerRestart(5000);
+                } else if (err.type !== 'peer-unavailable' && current.destroyed) {
+                    setPeerStatus(false, '재연결 중...');
+                    schedulePeerRestart(3000);
+                }
+            });
         }
 
         // ==========================================
@@ -2851,18 +2873,8 @@
             renderMessages();
             renderSidebar();
 
-            // P2P 실시간 전송 (끊겨 있으면 즉시 재연결 후 전송)
-            const conn = peerConnections[targetUid];
-            if (conn && conn.open) {
-                sendPacket(conn, { type: 'message', message: msgObj, senderProfile: getOutgoingProfilePayload() });
-            } else {
-                if (!unsentQueues[targetUid]) unsentQueues[targetUid] = [];
-                unsentQueues[targetUid].push(msgObj);
-                if (peer && peer.disconnected && !peer.destroyed) {
-                    try { peer.reconnect(); } catch (e) {}
-                }
-                connectToPeer(targetUid, 4000).catch(() => {});
-            }
+            // 상대가 받았다고 답할 때까지 편지함에 보관
+            queuePacket(targetUid, msgObj.id, { type: 'message', message: msgObj });
 
             // 상대방이 현재 채팅방을 보고 있지 않고 백그라운드 폰 푸시(ntfy)를 켰다면 폰으로 즉시 푸시 발송
             const targetUser = usersMap[targetUid];
@@ -3021,6 +3033,45 @@
         let voiceDropTimer = null;
 
         // ---------- 소리 재생 ----------
+        // 일부 휴대폰은 마이크 사용 중 <audio> 소리가 안 들려서 Web Audio로 재생
+        let voicePlayCtx = null;
+        let voicePlaySource = null;
+        let voicePlayGain = null;
+        let voicePlayMeter = null;
+
+        // 버튼을 누른 순간에 호출해야 휴대폰에서 소리 재생이 허용됨
+        function unlockVoicePlayback() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                if (!voicePlayCtx) voicePlayCtx = new Ctx();
+                if (voicePlayCtx.state !== 'running') voicePlayCtx.resume().then(() => retryPlayRemoteAudio(false)).catch(() => {});
+            } catch (e) {}
+        }
+
+        function stopVoicePlayback() {
+            if (voicePlaySource) voicePlaySource.disconnect();
+            if (voicePlayGain) voicePlayGain.disconnect();
+            voicePlaySource = null;
+            voicePlayGain = null;
+            voicePlayMeter = null;
+        }
+
+        function connectVoicePlayback(stream) {
+            stopVoicePlayback();
+            if (!detectedDevice.isMobile || !voicePlayCtx) return;
+            try {
+                voicePlaySource = voicePlayCtx.createMediaStreamSource(stream);
+                voicePlayGain = voicePlayCtx.createGain();
+                voicePlayGain.gain.value = voiceLowVolume ? 0.35 : 1.0;
+                voicePlaySource.connect(voicePlayGain).connect(voicePlayCtx.destination);
+                voicePlayMeter = voicePlayCtx.createAnalyser(); voicePlayMeter.fftSize = 8192;
+                voicePlaySource.connect(voicePlayMeter);
+            } catch (e) {
+                stopVoicePlayback();
+            }
+        }
+
         function setVoiceAudioBlockedUI(blocked) {
             voiceAudioBlocked = Boolean(blocked);
             const btn = document.getElementById('voice-unlock-audio-btn');
@@ -3030,7 +3081,8 @@
         function retryPlayRemoteAudio(fromUserGesture = false) {
             const audio = document.getElementById('remote-voice-audio');
             if (!audio || !audio.srcObject) return;
-            audio.muted = false;
+            if (voicePlayCtx && voicePlayCtx.state !== 'running') voicePlayCtx.resume().then(() => retryPlayRemoteAudio(false)).catch(() => {});
+            audio.muted = Boolean(voicePlaySource && voicePlayCtx.state === 'running');
             audio.volume = voiceLowVolume ? 0.35 : 1.0;
             const session = voiceSession;
             audio.play().then(() => {
@@ -3197,6 +3249,13 @@
                             }
                         }
                     });
+
+                    // Web Audio로 재생할 때는 받는 소리 크기를 직접 측정
+                    if (voicePlayMeter) {
+                        const samples = new Float32Array(voicePlayMeter.fftSize);
+                        voicePlayMeter.getFloatTimeDomainData(samples);
+                        rxLevel = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+                    }
 
                     // 통화 화면에 내 마이크 / 받는 소리 크기 표시
                     const statusEl = document.getElementById('voice-call-status');
@@ -3401,6 +3460,7 @@
                 const audio = document.getElementById('remote-voice-audio');
                 if (audio && audio.srcObject !== remoteStream) {
                     audio.srcObject = remoteStream;
+                    connectVoicePlayback(remoteStream);
                     retryPlayRemoteAudio(false);
                 }
                 if (voiceState !== 'connected') {
@@ -3457,6 +3517,7 @@
             const callId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
             const session = beginVoiceSession(targetUid, 'calling', callId);
             unlockAudioContext();
+            unlockVoicePlayback();
 
             let stream;
             try {
@@ -3546,6 +3607,7 @@
             const session = voiceSession;
             const call = incomingVoiceCall;
             unlockAudioContext();
+            unlockVoicePlayback();
             stopVoiceRingtone();
 
             let stream;
@@ -3609,6 +3671,7 @@
             voiceLowVolume = !voiceLowVolume;
             const audio = document.getElementById('remote-voice-audio');
             if (audio) audio.volume = voiceLowVolume ? 0.35 : 1.0;
+            if (voicePlayGain) voicePlayGain.gain.value = voiceLowVolume ? 0.35 : 1.0;
             updateVoiceOverlayUI();
             showToast(voiceLowVolume ? '상대방 볼륨을 낮췄습니다' : '상대방 볼륨을 최대로 높였습니다 🔊');
         }
@@ -3640,6 +3703,7 @@
             clearTimeout(voiceDropTimer);
             calls.forEach((c) => { if (c) { try { c.close(); } catch (e) {} } });
             cleanupMicStreams();
+            stopVoicePlayback();
 
             const audio = document.getElementById('remote-voice-audio');
             if (audio) {
@@ -3724,7 +3788,7 @@
             btn.disabled = true;
             btn.textContent = '조회 중...';
 
-            const { profile, offline } = await waitForPeerProfile(raw, 3200);
+            const { profile, offline } = await waitForPeerProfile(raw, 8000);
 
             btn.disabled = false;
             btn.textContent = '조회하기';
@@ -3769,13 +3833,8 @@
 
             // 상대방에게도 내 프로필과 친구 요청 알림 전송
             if (!isIncomingRequest) {
-                connectToPeer(uid, 3500).then((conn) => {
-                    sendPacket(conn, {
-                        type: 'friend-request',
-                        requestId: `${myProfile.uid}_to_${uid}_${Date.now()}`,
-                        profile: getOutgoingProfilePayload()
-                    });
-                }).catch(() => {});
+                const requestId = `${myProfile.uid}_to_${uid}_${Date.now()}`;
+                queuePacket(uid, requestId, { type: 'friend-request', requestId, profile: getOutgoingProfilePayload() });
             }
 
             showToast(`${usersMap[uid].name}님이 친구 목록에 추가되었습니다!`);
