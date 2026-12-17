@@ -1964,7 +1964,6 @@
         function setupDataConnection(conn) {
             const uid = conn.peer;
             const onOpen = () => {
-                conn.lastSeen = Date.now();
                 openConns.add(conn);
                 peerConnections[uid] = conn;
                 sendPacket(conn, { type: 'profile', profile: getOutgoingProfilePayload() });
@@ -1977,7 +1976,7 @@
             };
             conn.on('open', onOpen);
             conn.on('data', (data) => {
-                conn.lastSeen = Date.now();
+                conn.waitingSince = 0;
                 if (data && Object.prototype.hasOwnProperty.call(packetHandlers, data.type)) {
                     packetHandlers[data.type](uid, data, conn);
                 }
@@ -2021,12 +2020,14 @@
             // 5초마다 살아 있는지 확인, 20초 동안 응답이 없으면 끊고 새로 연결
             setInterval(() => {
                 openConns.forEach((conn) => {
-                    if (Date.now() - conn.lastSeen > 20000) {
+                    // 타이머가 늦어져도 괜찮게, '보낸 ping에 답이 없는 시간'으로 판단
+                    if (conn.waitingSince && Date.now() - conn.waitingSince > 20000) {
                         dropConnection(conn);
                         conn.close();
-                    } else {
-                        sendPacket(conn, { type: 'ping' });
+                        return;
                     }
+                    conn.waitingSince = conn.waitingSince || Date.now();
+                    sendPacket(conn, { type: 'ping' });
                 });
             }, 5000);
             setInterval(() => { if (!document.hidden) reconnectFriends(); }, 15000);
@@ -2036,7 +2037,7 @@
                 if (peer.destroyed) initRealtimeChat();
                 else if (peer.disconnected) peer.reconnect();
                 else {
-                    openConns.forEach((conn) => { conn.lastSeen = Date.now() - 14000; sendPacket(conn, { type: 'ping' }); });
+                    openConns.forEach((conn) => { conn.waitingSince = Date.now() - 14000; sendPacket(conn, { type: 'ping' }); });
                     reconnectFriends();
                 }
             });
